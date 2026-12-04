@@ -23,6 +23,7 @@ export const settingsWriteSchema: z.ZodType<PersistedSettings> = z.strictObject(
     autoMarkReadEnabled: z.boolean(),
     autoMarkReadDelayMs: z.union([z.literal(0), z.literal(2000), z.literal(5000)]),
     defaultUnreadOnlyInAll: z.boolean(),
+    defaultArticleListDisplayMode: z.enum(['card', 'list']),
     sidebarCollapsed: z.boolean(),
     leftPaneWidth: z.number().int().min(READER_LEFT_PANE_MIN_WIDTH).max(READER_LEFT_PANE_MAX_WIDTH),
     middlePaneWidth: z.number().int().min(READER_MIDDLE_PANE_MIN_WIDTH).max(READER_MIDDLE_PANE_MAX_WIDTH),

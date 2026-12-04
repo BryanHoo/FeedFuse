@@ -175,6 +175,7 @@ describe('ArticleList', () => {
 
   beforeEach(async () => {
     vi.resetModules();
+    window.localStorage.clear();
     fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = getFetchCallUrl(input);
       const method = getFetchCallMethod(input, init);
@@ -1706,31 +1707,56 @@ describe('ArticleList', () => {
     );
   });
 
-  it('shows display mode toggle only in feed view and hides it in all/unread/starred/ai-digest views', () => {
+  it('shows display mode toggle in feed and aggregate views', () => {
     useAppStore.setState({ selectedView: 'feed-1' });
     renderWithNotifications();
 
     expect(screen.getByRole('button', { name: TOGGLE_TO_LIST_LABEL })).toBeInTheDocument();
 
-    act(() => {
-      useAppStore.setState({ selectedView: 'all' });
-    });
-    expect(screen.queryByRole('button', { name: TOGGLE_TO_LIST_LABEL })).not.toBeInTheDocument();
+    for (const view of ['all', 'unread', 'starred', AI_DIGEST_VIEW_ID]) {
+      act(() => {
+        useAppStore.setState({ selectedView: view });
+      });
+      expect(screen.getByRole('button', { name: TOGGLE_TO_LIST_LABEL })).toBeInTheDocument();
+    }
+  });
+
+  it('uses the global default display mode for feeds and aggregate views', async () => {
+    const { useSettingsStore } = await import('../../../store/settingsStore');
+    useSettingsStore.setState((state) => ({
+      persistedSettings: {
+        ...state.persistedSettings,
+        general: { ...state.persistedSettings.general, defaultArticleListDisplayMode: 'list' },
+      },
+    }));
+    // 订阅源自身为 card，但应优先尊重源级别设置。
+    useAppStore.setState({ selectedView: 'all', displayModeByView: {} });
+    renderWithNotifications();
+
+    expect(screen.getByTestId('article-list-row-art-1-title')).toBeInTheDocument();
 
     act(() => {
-      useAppStore.setState({ selectedView: 'unread' });
+      useAppStore.setState({ selectedView: 'feed-1' });
     });
-    expect(screen.queryByRole('button', { name: TOGGLE_TO_LIST_LABEL })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('article-list-row-art-1-title')).not.toBeInTheDocument();
+  });
+
+  it('switches aggregate view to list mode and remembers it per view', () => {
+    useAppStore.setState({ selectedView: 'all', displayModeByView: {} });
+    renderWithNotifications();
+
+    expect(screen.queryByTestId('article-list-row-art-1-title')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: TOGGLE_TO_LIST_LABEL }));
+
+    expect(useAppStore.getState().displayModeByView.all).toBe('list');
+    expect(screen.getByTestId('article-list-row-art-1-title')).toBeInTheDocument();
 
     act(() => {
-      useAppStore.setState({ selectedView: 'starred' });
+      useAppStore.setState({ selectedView: 'feed-1' });
     });
-    expect(screen.queryByRole('button', { name: TOGGLE_TO_LIST_LABEL })).not.toBeInTheDocument();
-
-    act(() => {
-      useAppStore.setState({ selectedView: AI_DIGEST_VIEW_ID });
-    });
-    expect(screen.queryByRole('button', { name: TOGGLE_TO_LIST_LABEL })).not.toBeInTheDocument();
+    // 订阅源未单独设置时回退到全局默认（卡片），不继承聚合视图的选择。
+    expect(screen.queryByTestId('article-list-row-art-1-title')).not.toBeInTheDocument();
   });
 
   it('renders refresh icon before display mode toggle icon in feed view', () => {

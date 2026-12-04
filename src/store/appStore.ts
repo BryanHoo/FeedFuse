@@ -1,6 +1,6 @@
 import { useBatchReadStore } from '@/features/articles/batchReadStore';
 import { create } from 'zustand';
-import type { Article, Category, Feed, ViewType } from '../types';
+import type { Article, ArticleListDisplayMode, Category, Feed, ViewType } from '../types';
 import { useSettingsStore } from './settingsStore';
 import { AI_DIGEST_VIEW_ID, shouldUseDefaultUnreadOnly } from '@/lib/reader/view';
 import {
@@ -28,6 +28,7 @@ import { AUTH_ANONYMOUS_STORAGE_USER_ID, getCurrentStorageUserId } from './authS
 const READER_SELECTION_VIEW_PARAM = 'view';
 const READER_SELECTION_ARTICLE_PARAM = 'article';
 const READER_UNREAD_ONLY_BY_VIEW_STORAGE_KEY = 'feedfuse.reader.unreadOnlyByView.v1';
+const READER_DISPLAY_MODE_BY_VIEW_STORAGE_KEY = 'feedfuse.reader.displayModeByView.v1';
 type ReaderSelectionHistoryMode = 'replace' | 'push' | 'none';
 type FeedUpdateOptions = {
   syncInBackground?: boolean;
@@ -120,6 +121,47 @@ function readUnreadOnlyByViewFromStorage(): Record<string, boolean> {
   }
 }
 
+function resolveDisplayModeByViewStorageKey(): string {
+  return `${READER_DISPLAY_MODE_BY_VIEW_STORAGE_KEY}:${getCurrentStorageUserId()}`;
+}
+
+function readDisplayModeByViewFromStorage(): Record<string, ArticleListDisplayMode> {
+  if (typeof window === 'undefined') return {};
+
+  try {
+    const raw = window.localStorage.getItem(resolveDisplayModeByViewStorageKey());
+    if (!raw) return {};
+
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return {};
+
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, ArticleListDisplayMode] => {
+        const [view, value] = entry;
+        return typeof view === 'string' && view.trim().length > 0 &&
+          (value === 'card' || value === 'list');
+      }),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function persistDisplayModeByViewToStorage(
+  displayModeByView: Record<string, ArticleListDisplayMode>,
+): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(
+      resolveDisplayModeByViewStorageKey(),
+      JSON.stringify(displayModeByView),
+    );
+  } catch {
+    // 忽略隐私模式或受限浏览环境中的存储写入失败。
+  }
+}
+
 function persistUnreadOnlyByViewToStorage(unreadOnlyByView: Record<string, boolean>): void {
   if (typeof window === 'undefined') return;
 
@@ -159,6 +201,7 @@ interface AppState {
   sidebarCollapsed: boolean;
   showUnreadOnly: boolean;
   unreadOnlyByView: Record<string, boolean>;
+  displayModeByView: Record<string, ArticleListDisplayMode>;
   snapshotLoading: boolean;
   newArticlesAvailable: boolean;
   newArticlesLoading: boolean;
@@ -177,6 +220,7 @@ interface AppState {
     articleHistory?: ReaderSelectionHistoryMode;
   }) => Promise<void>;
   toggleShowUnreadOnly: () => void;
+  setViewDisplayMode: (mode: ArticleListDisplayMode) => void;
   rehydrateUserScopedLocalState: () => void;
   toggleShowFilteredForFeed: (feedId: string) => void;
   refreshArticle: (
@@ -736,6 +780,7 @@ function preserveSelectedArticleInVisibleSnapshot(
 
 const initialReaderSelection = readReaderSelectionFromUrl();
 const initialUnreadOnlyByView = readUnreadOnlyByViewFromStorage();
+const initialDisplayModeByView = readDisplayModeByViewFromStorage();
 
 export const useAppStore = create<AppState>((set, get) => ({
   feeds: [],
@@ -750,6 +795,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   sidebarCollapsed: false,
   showUnreadOnly: resolveUnreadOnlyForView(initialReaderSelection.selectedView, initialUnreadOnlyByView),
   unreadOnlyByView: initialUnreadOnlyByView,
+  displayModeByView: initialDisplayModeByView,
   snapshotLoading: false,
   ...INITIAL_ARTICLE_LIST_SESSION,
 
@@ -847,6 +893,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Reload the current snapshot so pagination and server-side unread filtering stay in sync.
     void get().loadSnapshot({ view });
   },
+  setViewDisplayMode: (mode) => {
+    set((state) => {
+      const nextDisplayModeByView: Record<string, ArticleListDisplayMode> = {
+        ...state.displayModeByView,
+        // 保存中栏按钮在当前聚合视图上的选择，优先级高于全局默认设置。
+        [state.selectedView]: mode,
+      };
+      persistDisplayModeByViewToStorage(nextDisplayModeByView);
+      return { displayModeByView: nextDisplayModeByView };
+    });
+  },
   rehydrateUserScopedLocalState: () => {
     readerSessionVersion += 1;
     snapshotHeadBoundaryByView.clear();
@@ -855,6 +912,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         unreadOnlyByView,
         showUnreadOnly: resolveUnreadOnlyForView(state.selectedView, unreadOnlyByView),
+        displayModeByView: readDisplayModeByViewFromStorage(),
         newArticlesAvailable: false,
         newArticlesLoading: false,
       };

@@ -288,6 +288,46 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
               </Button>
             </div>
           </div>
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+            <div>
+              <SettingTooltipLabel
+                label="默认列表样式"
+                description="全部文章、未读、收藏等聚合视图及未单独设置的订阅源默认使用的文章列表展示方式"
+                className="text-sm font-medium text-foreground"
+              />
+            </div>
+            <div className="flex gap-1">
+              <Button
+                type="button"
+                onClick={() =>
+                  onChange((nextDraft) => {
+                    nextDraft.persisted.general.defaultArticleListDisplayMode = 'card';
+                  })
+                }
+                aria-pressed={general.defaultArticleListDisplayMode === 'card'}
+                variant={general.defaultArticleListDisplayMode === 'card' ? 'default' : 'outline'}
+                size="compact"
+                className="w-[88px] px-0"
+              >
+                卡片
+              </Button>
+              <Button
+                type="button"
+                onClick={() =>
+                  onChange((nextDraft) => {
+                    nextDraft.persisted.general.defaultArticleListDisplayMode = 'list';
+                  })
+                }
+                aria-pressed={general.defaultArticleListDisplayMode === 'list'}
+                variant={general.defaultArticleListDisplayMode === 'list' ? 'default' : 'outline'}
+                size="compact"
+                className="w-[88px] px-0"
+              >
+                列表
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

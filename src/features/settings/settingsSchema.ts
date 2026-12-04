@@ -26,6 +26,7 @@ const defaultGeneralSettings: GeneralSettings = {
   autoMarkReadEnabled: true,
   autoMarkReadDelayMs: 2000,
   defaultUnreadOnlyInAll: false,
+  defaultArticleListDisplayMode: 'card',
   sidebarCollapsed: false,
   leftPaneWidth: READER_LEFT_PANE_DEFAULT_WIDTH,
   middlePaneWidth: READER_MIDDLE_PANE_DEFAULT_WIDTH,
@@ -118,6 +119,11 @@ function normalizeGeneralSettings(input: Record<string, unknown>): GeneralSettin
       defaultGeneralSettings.autoMarkReadDelayMs
     ),
     defaultUnreadOnlyInAll: readBoolean(generalInput.defaultUnreadOnlyInAll, defaultGeneralSettings.defaultUnreadOnlyInAll),
+    defaultArticleListDisplayMode: readEnum(
+      generalInput.defaultArticleListDisplayMode,
+      ['card', 'list'] as const,
+      defaultGeneralSettings.defaultArticleListDisplayMode,
+    ),
     sidebarCollapsed: readBoolean(generalInput.sidebarCollapsed, defaultGeneralSettings.sidebarCollapsed),
     leftPaneWidth: normalizeReaderPaneWidth(
       generalInput.leftPaneWidth,
