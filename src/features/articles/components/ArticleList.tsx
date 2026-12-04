@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useAppStore } from "../../../store/appStore";
+import { useSettingsStore } from "../../../store/settingsStore";
 import { formatRelativeTime } from "../../../utils/date";
 import {
   generateAiDigest,
@@ -30,7 +31,7 @@ import {
   isAggregateView as isAggregateReaderView,
   shouldUseDefaultUnreadOnly,
 } from "@/lib/reader/view";
-import type { ViewType } from "../../../types";
+import type { ArticleListDisplayMode, ViewType } from "../../../types";
 import ReaderToolbarIconButton from "../../reader/components/ReaderToolbarIconButton";
 import {
   beginDeferredOperation,
@@ -184,6 +185,11 @@ export default function ArticleList({
   const articleListTotalCount = useAppStore((state) => state.articleListTotalCount);
   const articleListLoadingMore = useAppStore((state) => state.articleListLoadingMore);
   const articleListLoadMoreError = useAppStore((state) => state.articleListLoadMoreError);
+  const displayModeByView = useAppStore((state) => state.displayModeByView);
+  const setViewDisplayMode = useAppStore((state) => state.setViewDisplayMode);
+  const defaultArticleListDisplayMode = useSettingsStore(
+    (state) => state.persistedSettings.general.defaultArticleListDisplayMode,
+  );
   const refreshRequestIdRef = useRef(0);
   const displayModeRequestIdRef = useRef(0);
   const hasInitializedSelectedViewRef = useRef(false);
@@ -199,9 +205,9 @@ export default function ArticleList({
   const selectedFeedFromStore = isAggregateView
     ? null
     : feeds.find((feed) => feed.id === renderedSelectedView) ?? null;
-  const effectiveDisplayMode = isAggregateView
-    ? "card"
-    : (selectedFeedFromStore?.articleListDisplayMode ?? "card");
+  const effectiveDisplayMode: ArticleListDisplayMode = isAggregateView
+    ? (displayModeByView[renderedSelectedView] ?? defaultArticleListDisplayMode)
+    : (selectedFeedFromStore?.articleListDisplayMode ?? defaultArticleListDisplayMode);
 
   const showUnreadFilterActive =
     renderedSelectedView === "unread" || (showUnreadOnly && showUnreadToggleAction);
@@ -920,7 +926,15 @@ export default function ArticleList({
   };
 
   const onToggleDisplayMode = () => {
-    if (!selectedFeed || displayModeSaving) return;
+    if (displayModeSaving) return;
+
+    // 聚合视图没有订阅源级别的展示方式，按视图记忆到本地。
+    if (isAggregateView) {
+      setViewDisplayMode(effectiveDisplayMode === "card" ? "list" : "card");
+      return;
+    }
+
+    if (!selectedFeed) return;
 
     const previousMode = selectedFeed.articleListDisplayMode ?? "card";
     const nextMode = previousMode === "card" ? "list" : "card";
@@ -1211,7 +1225,7 @@ export default function ArticleList({
             onClick={onRefreshClick}
             iconClassName={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
           />
-          {!isAggregateView && selectedFeed && (
+          {(isAggregateView || selectedFeed) && (
             <ReaderToolbarIconButton
               icon={effectiveDisplayMode === "card" ? List : LayoutGrid}
               label={displayModeButtonTitle}

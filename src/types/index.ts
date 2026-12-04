@@ -1,4 +1,5 @@
 export type FeedKind = 'rss' | 'ai_digest';
+export type ArticleListDisplayMode = 'card' | 'list';
 export type FeedProvider = 'local_rss' | 'fever';
 export type UserType = 'initial_admin' | 'admin' | 'member';
 
@@ -22,7 +23,7 @@ export interface Feed {
   bodyTranslateOnOpenEnabled: boolean;
   titleTranslateEnabled: boolean;
   bodyTranslateEnabled: boolean;
-  articleListDisplayMode: 'card' | 'list';
+  articleListDisplayMode: ArticleListDisplayMode;
   categoryId?: string | null;
   category?: string | null;
   fetchStatus: number | null;
@@ -115,6 +116,8 @@ export interface GeneralSettings {
   autoMarkReadEnabled: boolean;
   autoMarkReadDelayMs: 0 | 2000 | 5000;
   defaultUnreadOnlyInAll: boolean;
+  /** 文章列表默认展示方式，订阅源与聚合视图未单独选择时使用。 */
+  defaultArticleListDisplayMode: ArticleListDisplayMode;
   sidebarCollapsed: boolean;
   leftPaneWidth: number;
   middlePaneWidth: number;
