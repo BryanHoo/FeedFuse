@@ -679,14 +679,19 @@ function getSnapshotTotalCount(
     : fallbackCount;
 }
 
+function compareArticleIdsDesc(left: string, right: string): number {
+  // 服务端 ID 是 bigint，不能按字符串或丢失精度的 Number 排序。
+  if (!/^\d+$/.test(left) || !/^\d+$/.test(right)) return 0;
+  return Number(BigInt(right) - BigInt(left));
+}
+
 function sortArticlesByPublishedAtDesc(articles: Article[]): Article[] {
   return articles
-    .map((article, index) => {
+    .map((article) => {
       const publishedAtMs = Date.parse(article.publishedAt);
 
       return {
         article,
-        index,
         publishedAtMs: Number.isNaN(publishedAtMs) ? Number.NEGATIVE_INFINITY : publishedAtMs,
       };
     })
@@ -695,7 +700,7 @@ function sortArticlesByPublishedAtDesc(articles: Article[]): Article[] {
         return right.publishedAtMs - left.publishedAtMs;
       }
 
-      return left.index - right.index;
+      return compareArticleIdsDesc(left.article.id, right.article.id);
     })
     .map(({ article }) => article);
 }
@@ -932,14 +937,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
   loadSnapshot: async (input) => {
-    const view = input?.view ?? get().selectedView;
+    const selectedView = get().selectedView;
+    const view = input?.view ?? selectedView;
     const preserveArticles = input?.preserveArticles === true;
     if (preserveArticles && (get().newArticlesLoading || get().snapshotLoading)) return;
     const requestId = snapshotRequestId + 1;
     snapshotRequestId = requestId;
     latestSnapshotRequestIdByView.set(view, requestId);
+    // 后台预加载也会更新共享统计和文章状态，不能覆盖切换视图或前台刷新后的结果。
+    const isCurrent = () =>
+      get().selectedView === selectedView &&
+      latestSnapshotRequestIdByView.get(view) === requestId &&
+      (latestSnapshotRequestIdByView.get(selectedView) ?? 0) <= requestId;
 
-    if (get().selectedView === view) {
+    if (selectedView === view) {
       set(preserveArticles ? { newArticlesLoading: true, articleListLoadingMore: false } : {
         newArticlesLoading: false,
         snapshotLoading: true,
@@ -951,14 +962,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       await waitForArticleWrites();
-      if (latestSnapshotRequestIdByView.get(view) !== requestId) return;
+      if (!isCurrent()) return;
       const requestVersion = articleMutationVersion;
       const snapshot = await getReaderSnapshot(
         buildSnapshotRequestInput(get(), view),
         { notifyOnError: false },
       );
 
-      if (latestSnapshotRequestIdByView.get(view) !== requestId) return;
+      if (!isCurrent()) return;
       // 请求期间发生了新操作，整份快照（含未读数）已过期，等待写入后重新读取。
       if (requestVersion !== articleMutationVersion) {
         if (preserveArticles) set({ newArticlesLoading: false });
@@ -1010,7 +1021,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             articleDetailCache[item.id],
           ),
         );
-        // 手动接受新文章时保留已加载的旧分页，供虚拟列表继续以原来的文章作为滚动锚点。
+        // 手动接受新文章时保留已加载的旧分页和阅读中的详情。
         const articles = preserveSelectedArticleInVisibleSnapshot(
           preserveArticles ? mergeSnapshotPage(existingArticles, incomingArticles, articleDetailCache) : incomingArticles,
           isVisibleView ? preservedSelectedArticle : undefined,
@@ -1020,8 +1031,16 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...synchronized.articleSnapshotCache,
           [view]: articles,
         };
-        const nextCursor = snapshot.articles.nextCursor ?? null;
         const totalCount = getSnapshotTotalCount(snapshot, articles.length);
+        let nextCursor = snapshot.articles.nextCursor ?? null;
+        if (preserveArticles && isVisibleView && nextCursor) {
+          // 首页与旧列表重叠且新增项能解释总数变化时，沿用旧尾游标（包括已到底的 null）。
+          // 整页换新或有首页之外的补录文章时，从新首页继续，避免跳过尚未加载的区间。
+          const added = incomingArticles.filter(article => !existingArticleById.has(article.id)).length;
+          if (added < incomingArticles.length && totalCount === state.articleListTotalCount + added) {
+            nextCursor = state.articleListNextCursor;
+          }
+        }
 
         return {
           categories,
@@ -1056,10 +1075,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     } catch (err) {
       console.error(err);
-      if (
-        latestSnapshotRequestIdByView.get(view) === requestId &&
-        get().selectedView === view
-      ) {
+      if (isCurrent() && get().selectedView === view) {
         set({
           snapshotLoading: false,
           newArticlesLoading: false,

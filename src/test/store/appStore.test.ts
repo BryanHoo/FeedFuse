@@ -250,6 +250,73 @@ describe('appStore api integration', () => {
     expect(loadingStates.every(value => !value)).toBe(true);
   });
 
+  it.each(['switch', 'preload'])('ignores stale flags and counts from another view (%s)', async (mode) => {
+    if (mode === 'preload') useAppStore.getState().setSelectedView('feed-1');
+    const old = createDeferred<Response>();
+    const article = createSnapshotArticle('1', 'feed-1', '文章');
+    fetchMock.mockReturnValueOnce(old.promise);
+    const loading = useAppStore.getState().loadSnapshot({ view: 'all' });
+    await flushPromises();
+
+    if (mode === 'switch') useAppStore.getState().setSelectedView('feed-1');
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: createSnapshotPage({
+      feeds: [createSnapshotFeed('feed-1', 'Example', 0)],
+      items: [{ ...article, isRead: true, isStarred: true }],
+    }) }));
+    await useAppStore.getState().loadSnapshot();
+    old.resolve(jsonResponse({ ok: true, data: createSnapshotPage({ items: [article] }) }));
+    await loading;
+
+    const state = useAppStore.getState();
+    expect(state.feeds[0].unreadCount).toBe(0);
+    expect(state.articles[0]).toMatchObject({ isRead: true, isStarred: true });
+  });
+
+  function queuePage(ids: string[], nextCursor: string | null, totalCount: number) {
+    const items = ids.map(id => createSnapshotArticle(id, 'feed-1', id));
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      ok: true, data: createSnapshotPage({ items, nextCursor, totalCount }),
+    }));
+  }
+
+  it('continues from the loaded tail after merging an overlapping first page', async () => {
+    queuePage(['5', '4'], 'after-4', 5);
+    queuePage(['3', '2'], 'after-2', 5);
+    queuePage(['6', '5'], 'after-5', 6);
+    queuePage(['1'], null, 6);
+    const store = useAppStore.getState();
+    await store.loadSnapshot();
+    await store.loadMoreSnapshot();
+    await store.loadSnapshot({ preserveArticles: true });
+    await store.loadMoreSnapshot();
+
+    expect(getFetchCallUrl(fetchMock.mock.calls[3][0])).toContain('cursor=after-2');
+    expect(useAppStore.getState().articles).toHaveLength(6);
+  });
+
+  it('keeps an exhausted tail and orders simultaneous arrivals by numeric ID', async () => {
+    queuePage(['9', '8'], null, 2);
+    queuePage(['10', '9'], 'after-9', 3);
+    await useAppStore.getState().loadSnapshot();
+    await useAppStore.getState().loadSnapshot({ preserveArticles: true });
+    const state = useAppStore.getState();
+    expect(state.articles.map(article => article.id)).toEqual(['10', '9', '8']);
+    expect(state.articleListHasMore).toBe(false);
+    expect(state.articleListNextCursor).toBeNull();
+  });
+
+  it.each([
+    { head: ['6', '5'], cursor: 'after-5', total: 6 },
+    { head: ['3', '2'], cursor: 'after-2', total: 3 },
+  ])('keeps a path to unseen rows after a full new page or a backdated arrival ($cursor)', async ({ head, cursor, total }) => {
+    queuePage(['3', '2'], null, 2);
+    queuePage(head, cursor, total);
+    await useAppStore.getState().loadSnapshot();
+    await useAppStore.getState().loadSnapshot({ preserveArticles: true });
+    expect(useAppStore.getState().articleListNextCursor).toBe(cursor);
+    expect(useAppStore.getState().articleListHasMore).toBe(true);
+  });
+
   it('keeps the new articles prompt available when loading fails', async () => {
     useAppStore.setState({ newArticlesAvailable: true });
     fetchMock.mockRejectedValueOnce(new Error('offline'));
