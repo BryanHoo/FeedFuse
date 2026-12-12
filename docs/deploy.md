@@ -4,7 +4,7 @@
 
 如果你是要本地改代码或调试实现，请改看 [开发指南](./development.md)。
 
-当前版本支持 `linux/amd64` 与 `linux/arm64`，提供 `compose.yaml`、`.env.example` 和 `feedfuse-deploy-0.6.2.tar.gz` 部署附件。见 [`v0.6.2` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.2)。
+当前版本支持 `linux/amd64` 与 `linux/arm64`。发布页提供 `compose.yaml`、`default.env.example` 和 `feedfuse-deploy-0.6.2.tar.gz`，压缩包内的环境变量示例文件名为 `.env.example`。见 [`v0.6.2` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.2)。
 
 ## 推荐方式
 
