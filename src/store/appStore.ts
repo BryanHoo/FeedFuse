@@ -382,20 +382,79 @@ const articleWriteQueues = new Map<string, Promise<void>>();
 const bulkReadWrites = new Set<Promise<void>>();
 const articleFlagOperations = new Map<string, Partial<Record<ArticleFlag, ArticleFlagOperation>>>();
 
+// 数字 ID 在普通对象中会按数值枚举，用 Set 单独维护最近访问顺序。
+const recentDetails = new Set<string>();
+const recentViews = new Set<string>();
+
+function remember(keys: Set<string>, id: string, limit: number, pinned: string | null) {
+  keys.delete(id);
+  keys.add(id);
+  if (keys.size <= limit) return;
+  for (const key of keys) {
+    if (key === pinned) continue;
+    keys.delete(key);
+    return key;
+  }
+}
+
+function cacheView(cache: Record<string, Article[]>, view: string, articles: Article[], active: string) {
+  const next = { ...cache, [view]: articles };
+  const evicted = remember(recentViews, view, 10, active);
+  if (evicted) {
+    delete next[evicted];
+    snapshotHeadBoundaryByView.delete(evicted);
+  }
+  return next;
+}
+
 // 统一更新可见列表、详情与所有视图缓存；回滚只修改目标字段，保留正文及其他操作结果。
 function updateArticleCollections(
   state: ArticleCollections,
   updater: (article: Article) => Article,
 ): ArticleCollections {
-  return {
-    articles: state.articles.map(updater),
-    articleDetailCache: Object.fromEntries(
-      Object.entries(state.articleDetailCache).map(([id, article]) => [id, updater(article)]),
-    ),
-    articleSnapshotCache: Object.fromEntries(
-      Object.entries(state.articleSnapshotCache).map(([view, articles]) => [view, articles.map(updater)]),
-    ),
-  };
+  function updateList(list: Article[]) {
+    let next = list;
+    list.forEach((item, index) => {
+      const updated = updater(item);
+      if (updated === item) return;
+      if (next === list) next = list.slice();
+      next[index] = updated;
+    });
+    return next;
+  }
+
+  const articles = updateList(state.articles);
+  let { articleDetailCache, articleSnapshotCache } = state;
+  for (const [id, article] of Object.entries(state.articleDetailCache)) {
+    const updated = updater(article);
+    if (updated === article) continue;
+    if (articleDetailCache === state.articleDetailCache) articleDetailCache = { ...articleDetailCache };
+    articleDetailCache[id] = updated;
+  }
+  for (const [view, list] of Object.entries(state.articleSnapshotCache)) {
+    const updated = list === state.articles ? articles : updateList(list);
+    if (updated === list) continue;
+    if (articleSnapshotCache === state.articleSnapshotCache) articleSnapshotCache = { ...articleSnapshotCache };
+    articleSnapshotCache[view] = updated;
+  }
+  return { articles, articleDetailCache, articleSnapshotCache };
+}
+
+function cacheDetail(state: ArticleCollections, article: Article, selectedId: string | null): ArticleCollections {
+  const evicted = remember(recentDetails, article.id, 50, selectedId);
+  // 列表也可能引用正文和译文；淘汰时只清掉详情，保留列表项及其已读、收藏状态。
+  const collections = evicted ? updateArticleCollections(state, item => item.id === evicted ? {
+    ...item,
+    content: '',
+    aiSummary: undefined,
+    aiTranslationZhHtml: undefined,
+    aiTranslationBilingualHtml: undefined,
+    aiDigestSources: undefined,
+    mediaAttachments: undefined,
+  } : item) : state;
+  const articleDetailCache = { ...collections.articleDetailCache, [article.id]: article };
+  if (evicted) delete articleDetailCache[evicted];
+  return { articles: collections.articles, articleSnapshotCache: collections.articleSnapshotCache, articleDetailCache };
 }
 
 function updateArticleFlag(
@@ -499,7 +558,7 @@ function synchronizeSnapshotFlags(state: ArticleCollections, articles: Article[]
   const byId = new Map(articles.map((article) => [article.id, article]));
   return updateArticleCollections(state, (article) => {
     const incoming = byId.get(article.id);
-    return incoming
+    return incoming && (article.isRead !== incoming.isRead || article.isStarred !== incoming.isStarred)
       ? { ...article, isRead: incoming.isRead, isStarred: incoming.isStarred }
       : article;
   });
@@ -518,7 +577,7 @@ export function getSelectedArticleFromState(
 }
 
 function mergeArticleIntoCollections(
-  state: Pick<AppState, 'articles' | 'articleDetailCache' | 'selectedView' | 'articleSnapshotCache'>,
+  state: Pick<AppState, 'articles' | 'articleDetailCache' | 'selectedView' | 'selectedArticleId' | 'articleSnapshotCache'>,
   article: Article,
   requestVersion: number,
 ) {
@@ -544,19 +603,13 @@ function mergeArticleIntoCollections(
   const shouldWriteFeedSnapshotCache =
     existingCachedArticle !== undefined || state.selectedView === article.feedId;
 
-  return {
+  return cacheDetail({
     articles: nextVisibleArticles,
-    articleDetailCache: {
-      ...state.articleDetailCache,
-      [article.id]: article,
-    },
+    articleDetailCache: state.articleDetailCache,
     articleSnapshotCache: shouldWriteFeedSnapshotCache
-      ? {
-          ...state.articleSnapshotCache,
-          [article.feedId]: nextFeedSnapshotArticles,
-        }
+      ? cacheView(state.articleSnapshotCache, article.feedId, nextFeedSnapshotArticles, state.selectedView)
       : state.articleSnapshotCache,
-  };
+  }, article, state.selectedArticleId);
 }
 
 let snapshotRequestId = 0;
@@ -764,10 +817,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set(() => {
       const state = get();
       const showUnreadOnly = resolveUnreadOnlyForView(view, state.unreadOnlyByView);
-      const articleSnapshotCache = {
-        ...state.articleSnapshotCache,
-        [state.selectedView]: state.articles,
-      };
+      const articleSnapshotCache = cacheView(state.articleSnapshotCache, state.selectedView, state.articles, view);
 
       return {
         selectedView: view,
@@ -794,10 +844,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       return {
         selectedArticleId: id,
-        articleDetailCache: {
-          ...state.articleDetailCache,
-          [id]: currentArticle,
-        },
+        ...cacheDetail(state, currentArticle, id),
       };
     });
 
@@ -981,8 +1028,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
 
       const headBoundary = snapshot.articles.items.at(-1);
-      if (headBoundary) snapshotHeadBoundaryByView.set(view, headBoundary);
-      else snapshotHeadBoundaryByView.delete(view);
+      if (headBoundary) {
+        const { id, publishedAt } = headBoundary;
+        snapshotHeadBoundaryByView.set(view, { id, publishedAt });
+      } else {
+        snapshotHeadBoundaryByView.delete(view);
+      }
 
       set((state) => {
         const expandedById = new Map(
@@ -998,22 +1049,15 @@ export const useAppStore = create<AppState>((set, get) => ({
 
         const feeds = snapshot.feeds.map((feed) => mapFeedDto(feed, categories));
         const isVisibleView = state.selectedView === view;
-        const existingArticles =
-          (isVisibleView ? state.articles : state.articleSnapshotCache[view]) ?? [];
         const preservedSelectedArticle = isVisibleView
-          ? getArticleFromCollections(
-              state.selectedArticleId,
-              existingArticles,
-              state.articleDetailCache,
-            )
+          ? getSelectedArticleFromState(state) ?? undefined
           : undefined;
-        const articleDetailCache =
-          isVisibleView && preservedSelectedArticle?.content
-            ? {
-                ...state.articleDetailCache,
-                [preservedSelectedArticle.id]: preservedSelectedArticle,
-              }
-            : state.articleDetailCache;
+        const cached = preservedSelectedArticle?.content
+          ? cacheDetail(state, preservedSelectedArticle, state.selectedArticleId)
+          : state;
+        const { articleDetailCache } = cached;
+        const existingArticles =
+          (isVisibleView ? cached.articles : cached.articleSnapshotCache[view]) ?? [];
         const existingArticleById = new Map(
           existingArticles.map((article) => [article.id, article]),
         );
@@ -1029,11 +1073,8 @@ export const useAppStore = create<AppState>((set, get) => ({
           preserveArticles ? mergeSnapshotPage(existingArticles, incomingArticles, articleDetailCache) : incomingArticles,
           isVisibleView ? preservedSelectedArticle : undefined,
         );
-        const synchronized = synchronizeSnapshotFlags({ ...state, articleDetailCache }, articles);
-        const articleSnapshotCache = {
-          ...synchronized.articleSnapshotCache,
-          [view]: articles,
-        };
+        const synchronized = synchronizeSnapshotFlags(cached, articles);
+        const articleSnapshotCache = cacheView(synchronized.articleSnapshotCache, view, articles, state.selectedView);
         const totalCount = getSnapshotTotalCount(snapshot, articles.length);
         let nextCursor = snapshot.articles.nextCursor ?? null;
         if (preserveArticles && isVisibleView && nextCursor) {
@@ -1135,10 +1176,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return {
           articles,
           articleDetailCache: synchronized.articleDetailCache,
-          articleSnapshotCache: {
-            ...synchronized.articleSnapshotCache,
-            [view]: articles,
-          },
+          articleSnapshotCache: cacheView(synchronized.articleSnapshotCache, view, articles, view),
           articleListNextCursor: nextCursor,
           articleListHasMore: nextCursor !== null,
           articleListTotalCount: getSnapshotTotalCount(snapshot, currentState.articleListTotalCount),

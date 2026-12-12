@@ -331,6 +331,68 @@ describe('appStore api integration', () => {
     expect(useAppStore.getState().newArticlesLoading).toBe(false);
   });
 
+  it('bounds cached bodies across views, protects the selection and reloads evicted details', async () => {
+    const ids = Array.from({ length: 52 }, (_, i) => String(100 - i));
+    const store = useAppStore.getState();
+    queuePage(ids, null, ids.length);
+    await store.loadSnapshot();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const id = getFetchCallUrl(input).split('/').at(-1)!;
+      return jsonResponse({ ok: true, data: {
+        ...createSnapshotArticle(id, 'feed-1', id),
+        contentHtml: 'body-' + id, aiTranslationZhHtml: 'translation-' + id, isStarred: true,
+      } });
+    });
+    await store.refreshArticle('100');
+    await store.refreshArticle('99');
+    store.setSelectedView('feed-1');
+    queuePage(ids, null, ids.length);
+    await store.loadSnapshot();
+    store.setSelectedArticle('100');
+    for (const id of ids.slice(2)) await store.refreshArticle(id);
+
+    const state = useAppStore.getState();
+    expect(Object.keys(state.articleDetailCache)).toHaveLength(50);
+    expect(state.articleDetailCache['100'].content).toBe('body-100');
+    expect(state.articleDetailCache['99']).toBeUndefined();
+    for (const articles of [state.articles, state.articleSnapshotCache.all]) {
+      const evicted = articles.find(item => item.id === '99')!;
+      expect(evicted.content).toBe('');
+      expect(evicted.aiTranslationZhHtml).toBeUndefined();
+    }
+    store.setSelectedArticle('99');
+    await flushPromises();
+    expect(useAppStore.getState().articleDetailCache['99'].content).toBe('body-99');
+  });
+
+  it('keeps recent view snapshots and releases older views', async () => {
+    const store = useAppStore.getState();
+    for (let i = 1; i <= 12; i++) {
+      store.setSelectedView(String(i));
+      queuePage([String(i)], null, 1);
+      await store.loadSnapshot();
+    }
+    expect(Object.keys(useAppStore.getState().articleSnapshotCache)).toHaveLength(10);
+    store.setSelectedView('11');
+    expect(useAppStore.getState().articles[0].id).toBe('11');
+    store.setSelectedView('1');
+    expect(useAppStore.getState().articles).toEqual([]);
+  });
+
+  it('does not rebuild unrelated lists on a flag change', async () => {
+    const store = useAppStore.getState();
+    queuePage(['1'], null, 1);
+    await store.loadSnapshot({ view: 'feed-1' });
+    queuePage(['2'], null, 1);
+    await store.loadSnapshot();
+    const previous = useAppStore.getState().articleSnapshotCache['feed-1'];
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: {} }));
+    store.markAsRead('2');
+    await flushPromises();
+    expect(useAppStore.getState().articles[0].isRead).toBe(true);
+    expect(useAppStore.getState().articleSnapshotCache['feed-1']).toBe(previous);
+  });
+
   // 使用可控制完成顺序的请求，验证失败恢复和连续操作，而非依赖真实网络时序。
   async function seedArticleMutationState() {
     const { mapFeedDto, mapSnapshotArticleItem } = await import('@/lib/api/apiClient');
