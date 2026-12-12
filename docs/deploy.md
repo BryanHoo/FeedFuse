@@ -4,7 +4,7 @@
 
 如果你是要本地改代码或调试实现，请改看 [开发指南](./development.md)。
 
-当前版本为 [`v0.6.1`](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.1)，支持 `linux/amd64` 与 `linux/arm64`。Release 提供 `compose.yaml`、`.env.example` 和 `feedfuse-deploy-0.6.1.tar.gz` 部署附件。
+当前版本支持 `linux/amd64` 与 `linux/arm64`，提供 `compose.yaml`、`.env.example` 和 `feedfuse-deploy-0.6.2.tar.gz` 部署附件。见 [`v0.6.2` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.2)。
 
 ## 推荐方式
 
@@ -170,14 +170,14 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 从 `0.6.0` 升级到 `0.6.1` 没有新增数据库迁移、依赖或环境变量。Web 与 Worker 同时升级到 `0.6.1`，保留现有配置；升级后点击 `有新文章` 加载成功会将文章列表回到顶部，当前选中文章仍保留。
 
-首次部署包含 `0040_article_search_body.sql` 的版本时，迁移会重写并锁定 `articles` 表，为历史文章生成搜索正文。大库请提前备份、预留重写表和索引所需的磁盘空间，并安排维护窗口。迁移完成后再启动新版 Web。
+从 `0.6.1` 或更早版本升级到 `0.6.2` 时，迁移 `0040_article_search_body.sql` 会锁定并重写 `articles` 表，为历史文章生成搜索正文。大库请提前备份、预留重写表和索引所需的磁盘空间，并安排维护窗口。Compose 启动新版 Web 和 Worker 时会自动执行迁移，迁移完成后再启动应用进程。
 
 如果需要固定版本，把 `compose.yaml` 中两个镜像同时改为同一个已发布版本：
 
-- `ghcr.io/bryanhoo/feedfuse-web:0.6.1`
-- `ghcr.io/bryanhoo/feedfuse-worker:0.6.1`
+- `ghcr.io/bryanhoo/feedfuse-web:0.6.2`
+- `ghcr.io/bryanhoo/feedfuse-worker:0.6.2`
 
-默认的 `latest` 通道会跟随正式版本更新；固定版本时两个镜像都使用不带 `v` 的 `0.6.1` 标签。升级会自动应用数据库迁移；仅换回旧镜像不会撤销迁移，回退时需要同时评估数据库备份恢复。
+默认的 `latest` 通道会跟随正式版本更新。固定版本时两个镜像都使用 `0.6.2` 标签。回退镜像时，已应用的迁移仍保留在数据库中，请同时评估是否需要恢复数据库备份。
 
 完成配置修改后，拉取镜像并重建服务：
 
@@ -186,7 +186,7 @@ docker compose pull
 docker compose up -d
 ```
 
-升级后执行 `docker compose ps`，检查 `db`、`web`、`worker` 状态和日志，并请求 `/api/health` 确认返回 HTTP 200。再确认能够登录、刷新订阅、加载新文章，以及保存设置；使用 Fever 时检查批量已读进度和失败项重试。
+升级后执行 `docker compose ps`，检查 `db`、`web`、`worker` 状态和日志，并请求 `/api/health` 确认返回 HTTP 200。再确认能够登录、刷新订阅、加载新文章、翻页、搜索历史文章正文及保存设置。使用 Fever 时检查批量已读进度和失败项重试。
 
 升级到 `0.6.0` 后，再检查正文图片自动加载、无图片模式逐张加载，以及失败重试的状态反馈。
 

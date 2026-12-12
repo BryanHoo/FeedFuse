@@ -173,6 +173,8 @@ Vitest 配置见 [vitest.config.ts](../config/vitest/vitest.config.ts)，包含 
 
 `0.6.1` 的阅读器回归重点包括：点击 `有新文章` 成功后列表和虚拟窗口回到顶部，等待、失败、切换视图或卸载时不重置；全局搜索更换关键词后清空旧命中，旧请求不干扰新一轮防抖，文章选择的同步异常和异步失败均能恢复可选择状态。对应测试见 `src/test/features/articles/ArticleList.test.tsx` 和 `src/test/features/reader/GlobalSearchDialog.test.tsx`。默认无衬线字体由 `src/app/globals.css` 中的 `--font-sans: system-ui` 统一；真实浏览器中的滚动、焦点和字体显示仍需联调确认。
 
+`0.6.2` 的阅读器回归重点包括切换视图时丢弃过期响应、合并新文章后继续翻页、同发布时间按数字 ID 排序、淘汰详情后重新加载，以及轮询与翻页接口各自返回的字段。搜索和 RSS 入库验证需先应用 `0040_article_search_body.sql`。新增的 [CI 工作流](../.github/workflows/ci.yml) 会在拉取请求和推送 `main` 时，使用独立的 PostgreSQL 16 执行迁移和测试，并运行类型检查与 lint。
+
 本地联调健康探测时，Web 与 Worker 必须连接同一数据库，且已应用 `0038_worker_heartbeats.sql` 和 `0039_fever_batch_read.sql`。`GET /api/health` 仅在数据库可用且至少一个 Worker 心跳有效时返回 200；只运行 Web 会返回 503。Worker 初始化完成后每 15 秒更新心跳，超过 60 秒未更新即失活。
 
 项目长期规范见 [仓库地图](../.superwork/spec/guides/repo-map.md) 和 [验证策略](../.superwork/spec/guides/verification.md)。

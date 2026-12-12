@@ -6,6 +6,33 @@
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-12
+
+这一版修复阅读器的新文章检测与分页，并降低轮询、搜索和 RSS 刷新的开销。
+
+### 修复
+
+- 快速切换阅读视图或筛选条件时，过期请求不会覆盖当前列表。加载新文章后保留已加载内容和当前选中的文章，继续翻页可读取尚未加载的条目。
+- 发布时间相同的文章按数字 ID 稳定排序，避免合并新文章和翻页时出现错序或漏项。
+
+### 性能
+
+- 新文章轮询只请求检测所需的文章信息和总数，翻页只请求文章列表。限制阅读器的视图和详情缓存以降低内存占用。
+- 全局搜索使用数据库预先生成的纯文本正文。RSS 刷新批量跳过已入库条目，减少重复的正文清洗和写入。
+
+### 安全
+
+- 将 Next.js 从 `16.4.1` 升级到 `16.4.5`，处理发布前生产依赖审计发现的 7 条中危告警。详见 [Next.js 安全发布](https://github.com/vercel/next.js/releases/tag/v16.4.5)。
+
+### 升级说明
+
+- 请同时升级 Web 与 Worker。迁移 `0040_article_search_body.sql` 会锁定并重写文章表，为历史文章生成搜索正文。大库请先备份、预留磁盘空间并安排维护窗口。见 [部署指南](https://github.com/BryanHoo/FeedFuse/blob/v0.6.2/docs/deploy.md#7-升级)。
+
+### 发布验证
+
+- 锁文件安装、lint、类型检查和生产构建通过，生产依赖审计无已知漏洞。
+- 使用独立 PostgreSQL 16 运行全部 257 个测试文件，共 1583 项测试通过。另从 `v0.6.1` 数据库验证了历史正文回填、已读与收藏状态保留、正文更新及迁移重复执行。
+
 ## [0.6.1] - 2026-11-06
 
 这一版修复全局搜索与新文章加载的阅读交互，并统一默认无衬线字体。
@@ -325,7 +352,8 @@
 - 修复图片代理、全文抓取、AI 任务状态、OPML 图标回填、阅读器选中态与多处可访问性和构建问题。
 - 增强 RSS 拉取异常提示、错误映射与配置校验，降低边界场景下的失败率。
 
-[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.4.4...v0.5.0

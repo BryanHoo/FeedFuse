@@ -66,7 +66,7 @@ FeedFuse 不替你决定看什么。订阅源由你决定，阅读节奏由你�
 
 ## 快速开始
 
-当前版本：[`v0.6.1`](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.1)。本版修复全局搜索结果与文章选择状态，点击加载新文章后列表回到顶部，并统一默认无衬线字体为系统字体。完整变更见 [更新日志](./CHANGELOG.md#061---2026-11-06)，已有部署请先查看 [升级说明](./docs/deploy.md#7-升级)。
+当前版本为 [`v0.6.2`](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.2)。本版修复阅读器新文章检测和分页，并优化全局搜索与 RSS 刷新。首次升级到本版时会为历史文章生成搜索正文。见 [更新日志](./CHANGELOG.md#062---2026-12-12) 和 [升级说明](./docs/deploy.md#7-升级)。
 
 1. 按 [部署指南](./docs/deploy.md) 启动服务
 2. 使用 `admin` 和 `.env` 里的 `AUTH_INITIAL_PASSWORD` 首次登录
