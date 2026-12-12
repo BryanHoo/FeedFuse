@@ -159,10 +159,16 @@ describe('appStore api integration', () => {
     await useAppStore.getState().loadSnapshot();
     useAppStore.setState({ selectedArticleId: '100' });
     const previous = useAppStore.getState();
-    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: createSnapshotPage({ items: [newArticle, oldArticle] }) }));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: {
+      articles: {
+        items: [newArticle, oldArticle].map(({ id, publishedAt }) => ({ id, publishedAt })),
+        totalCount: 2,
+      },
+    } }));
 
     await useAppStore.getState().checkForNewArticles();
 
+    expect(getFetchCallUrl(fetchMock.mock.calls[1][0])).toContain('mode=updates');
     const state = useAppStore.getState();
     expect(state.newArticlesAvailable).toBe(true);
     expect(state.articles).toBe(previous.articles);
@@ -871,7 +877,7 @@ describe('appStore api integration', () => {
         const cursor = url.searchParams.get('cursor');
         return jsonResponse({
           ok: true,
-          data: cursor === 'cursor-1' ? secondPage : firstPage,
+          data: cursor === 'cursor-1' ? { articles: secondPage.articles } : firstPage,
         });
       }
 
@@ -881,6 +887,7 @@ describe('appStore api integration', () => {
     await useAppStore.getState().loadSnapshot({ view: 'all' });
     await useAppStore.getState().loadMoreSnapshot();
 
+    expect(getFetchCallUrl(fetchMock.mock.calls[1][0])).toContain('mode=page');
     expect(useAppStore.getState().articles.map((item) => item.id)).toEqual(['art-1', 'art-2']);
     expect(useAppStore.getState().articleListNextCursor).toBe('cursor-2');
     expect(useAppStore.getState().articleListHasMore).toBe(true);

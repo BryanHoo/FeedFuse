@@ -3,12 +3,17 @@ import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
 import { ValidationError } from '@/server/infra/http/errors';
-import { getReaderSnapshot } from '@/server/domains/reader/services/readerSnapshotService';
+import {
+  getReaderArticlePage,
+  getReaderSnapshot,
+  getReaderUpdates,
+} from '@/server/domains/reader/services/readerSnapshotService';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
+  mode: z.enum(['full', 'page', 'updates']).default('full'),
   view: z.string().optional().default('all'),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.string().optional(),
@@ -40,6 +45,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const parsed = querySchema.safeParse({
+      mode: url.searchParams.get('mode') ?? undefined,
       view: url.searchParams.get('view') ?? undefined,
       limit: url.searchParams.get('limit') ?? undefined,
       cursor: url.searchParams.get('cursor') ?? undefined,
@@ -51,11 +57,11 @@ export async function GET(request: Request) {
     }
 
     const pool = getPool();
-    const snapshot = await getReaderSnapshot(pool, {
-      ...parsed.data,
-      userId: session.userId,
-    });
-    return ok(snapshot);
+    const { mode, ...query } = parsed.data;
+    const input = { ...query, userId: session.userId };
+    if (mode === 'updates') return ok(await getReaderUpdates(pool, input));
+    if (mode === 'page') return ok(await getReaderArticlePage(pool, input));
+    return ok(await getReaderSnapshot(pool, input));
   } catch (err) {
     return fail(err);
   }

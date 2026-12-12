@@ -572,8 +572,20 @@ export interface ReaderSnapshotDto {
   };
 }
 
-export async function getReaderSnapshot(
+interface ReaderSnapshotResponses {
+  full: ReaderSnapshotDto;
+  page: Pick<ReaderSnapshotDto, 'articles'>;
+  updates: {
+    articles: {
+      items: Array<Pick<ReaderSnapshotDto['articles']['items'][number], 'id' | 'publishedAt'>>;
+      totalCount: number;
+    };
+  };
+}
+
+export async function getReaderSnapshot<Mode extends keyof ReaderSnapshotResponses = 'full'>(
   input?: {
+    mode?: Mode;
     view?: string;
     limit?: number;
     cursor?: string;
@@ -581,8 +593,9 @@ export async function getReaderSnapshot(
     includeFiltered?: boolean;
   },
   options?: RequestApiOptions,
-): Promise<ReaderSnapshotDto> {
+): Promise<ReaderSnapshotResponses[Mode]> {
   const params = new URLSearchParams();
+  if (input?.mode) params.set('mode', input.mode);
   if (input?.view) params.set('view', input.view);
   if (typeof input?.limit === 'number') params.set('limit', String(input.limit));
   if (input?.cursor) params.set('cursor', input.cursor);
@@ -594,7 +607,7 @@ export async function getReaderSnapshot(
   }
 
   const suffix = params.size > 0 ? `?${params.toString()}` : '';
-  return requestApi<ReaderSnapshotDto>(`/api/reader/snapshot${suffix}`, undefined, options);
+  return requestApi<ReaderSnapshotResponses[Mode]>(`/api/reader/snapshot${suffix}`, undefined, options);
 }
 
 export async function createFeed(input: {

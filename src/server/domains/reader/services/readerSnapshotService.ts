@@ -67,14 +67,16 @@ function serializeCursorPublishedAt(value: unknown): string {
   return String(value);
 }
 
-export function buildArticleFilter(input: {
+interface ReaderSnapshotInput {
   view: string;
   userId?: string;
   cursor?: string | null;
   limit?: number;
   unreadOnly?: boolean;
   includeFiltered?: boolean;
-}): { whereSql: string; params: unknown[]; limit: number } {
+}
+
+export function buildArticleFilter(input: ReaderSnapshotInput): { whereSql: string; params: unknown[]; limit: number } {
   const whereParts: string[] = ['articles.user_id = $1'];
   const params: unknown[] = [input.userId ?? '1'];
   let paramIndex = 2;
@@ -222,16 +224,8 @@ type ArticleQueryRow = ReaderSnapshotArticleItem & {
 
 async function queryArticleRows(
   pool: Pool,
-  input: {
-    view: string;
-    limit: number;
-    cursor?: string | null;
-    unreadOnly?: boolean;
-    includeFiltered?: boolean;
-    userId?: string;
-  },
+  { whereSql, params, limit }: ReturnType<typeof buildArticleFilter>,
 ): Promise<ArticleQueryRow[]> {
-  const { whereSql, params, limit } = buildArticleFilter(input);
   const queryParams = [...params, limit + 1];
   const limitParamIndex = queryParams.length;
 
@@ -330,17 +324,28 @@ async function queryArticleTotalCount(
 
   return rows[0]?.totalCount ?? 0;
 }
-export async function getReaderSnapshot(
-  pool: Pool,
-  input: {
-    view: string;
-    limit?: number;
-    cursor?: string | null;
-    unreadOnly?: boolean;
-    includeFiltered?: boolean;
-    userId?: string;
-  },
-): Promise<ReaderSnapshot> {
+
+export async function getReaderUpdates(pool: Pool, input: ReaderSnapshotInput) {
+  // 轮询只比较首页边界和全量计数，不读取正文、摘要会话或侧栏统计。
+  const { whereSql, params, limit } = buildArticleFilter({ ...input, cursor: null });
+  const [{ rows }, totalCount] = await Promise.all([
+    pool.query<Pick<ReaderSnapshotArticleItem, 'id' | 'publishedAt'>>(
+      `
+        select articles.id, articles.published_at as "publishedAt"
+        from articles
+        inner join feeds on feeds.id = articles.feed_id and feeds.user_id = articles.user_id
+        ${whereSql} and ${ACTIVE_FEVER_ARTICLE_SQL}
+        order by coalesce(articles.published_at, 'epoch'::timestamptz) desc, articles.id desc
+        limit $${params.length + 1}
+      `,
+      [...params, limit],
+    ),
+    queryArticleTotalCount(pool, input),
+  ]);
+  return { articles: { items: rows, totalCount } };
+}
+
+export async function getReaderSnapshot(pool: Pool, input: ReaderSnapshotInput): Promise<ReaderSnapshot> {
   const userId = input.userId ?? '1';
   const [categories, feeds] = await Promise.all([
     listCategories(pool, userId),
@@ -373,23 +378,20 @@ export async function getReaderSnapshot(
     unreadCount: unreadByFeedId.get(feed.id) ?? 0,
   }));
 
-  const { limit } = buildArticleFilter(input);
+  const { articles } = await getReaderArticlePage(pool, input);
+  return { categories, feeds: feedsWithUnread, articles };
+}
+
+export async function getReaderArticlePage(
+  pool: Pool,
+  input: ReaderSnapshotInput,
+): Promise<Pick<ReaderSnapshot, 'articles'>> {
+  const filter = buildArticleFilter(input);
+  const { limit } = filter;
   const [queriedRows, totalCount] = await Promise.all([
-    queryArticleRows(pool, {
-      view: input.view,
-      limit,
-      cursor: input.cursor,
-      unreadOnly: input.unreadOnly,
-      includeFiltered: input.includeFiltered,
-      userId,
-    }),
-    // The header count must reflect the full filtered result set, not the current page window.
-    queryArticleTotalCount(pool, {
-      view: input.view,
-      unreadOnly: input.unreadOnly,
-      includeFiltered: input.includeFiltered,
-      userId,
-    }),
+    queryArticleRows(pool, filter),
+    // 列表总数包含游标之前的文章，不能套用当前页的游标条件。
+    queryArticleTotalCount(pool, input),
   ]);
   // 下一页使用严格小于比较，游标必须指向本页末条；额外一条只用于判断是否还有下一页。
   const nextCursor =
@@ -402,8 +404,6 @@ export async function getReaderSnapshot(
   const rows = queriedRows.slice(0, limit);
 
   return {
-    categories,
-    feeds: feedsWithUnread,
     articles: {
       items: rows.map((item) => {
         const {

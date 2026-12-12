@@ -907,7 +907,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       await waitForArticleWrites();
       if (sessionVersion !== readerSessionVersion || requestId !== snapshotRequestId) return;
       const requestVersion = articleMutationVersion;
-      const snapshot = await getReaderSnapshot(buildSnapshotRequestInput(get(), view), { notifyOnError: false });
+      const snapshot = await getReaderSnapshot(
+        { ...buildSnapshotRequestInput(get(), view), mode: 'updates' },
+        { notifyOnError: false },
+      );
       if (
         sessionVersion !== readerSessionVersion || requestId !== snapshotRequestId ||
         requestVersion !== articleMutationVersion || userId !== getCurrentStorageUserId()
@@ -1103,7 +1106,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (latestSnapshotRequestIdByView.get(view) !== requestId || get().selectedView !== view) return;
       const requestVersion = articleMutationVersion;
       const snapshot = await getReaderSnapshot(
-        buildSnapshotRequestInput(get(), view, { cursor }),
+        { ...buildSnapshotRequestInput(get(), view, { cursor }), mode: 'page' },
         { notifyOnError: false },
       );
 
