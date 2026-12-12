@@ -11,6 +11,7 @@ import {
   getArticleById,
   insertArticleIgnoreDuplicate,
   insertArticleMediaAttachments,
+  listExistingArticleDedupeKeys,
   pruneFeedArticlesToLimit,
 } from '@/server/domains/articles/repositories/articlesRepo';
 import {
@@ -159,6 +160,7 @@ type FeedIngestionDeps = {
   sanitizeContent: typeof sanitizeContent;
   insertArticleIgnoreDuplicate: typeof insertArticleIgnoreDuplicate;
   insertArticleMediaAttachments: typeof insertArticleMediaAttachments;
+  listExistingArticleDedupeKeys: typeof listExistingArticleDedupeKeys;
   pruneFeedArticlesToLimit: typeof pruneFeedArticlesToLimit;
   recordFeedFetchResult: typeof recordFeedFetchResult;
   isFeedDue: typeof isFeedDue;
@@ -175,6 +177,7 @@ const defaultFeedIngestionDeps: FeedIngestionDeps = {
   sanitizeContent,
   insertArticleIgnoreDuplicate,
   insertArticleMediaAttachments,
+  listExistingArticleDedupeKeys,
   pruneFeedArticlesToLimit,
   recordFeedFetchResult,
   isFeedDue,
@@ -335,7 +338,13 @@ export async function fetchAndIngestFeed(
     const parsed = await deps.parseFeed(res.xml, fetchedAt);
     parsing = false;
     const isPodcastSource = parsed.items.some((item) => item.mediaAttachments.length > 0);
-    for (const item of parsed.items) {
+    // 只为新条目清洗正文和开启事务；并发抓取仍由插入时的唯一约束兜底。
+    const keys = parsed.items.map(buildDedupeKey);
+    const seen = await deps.listExistingArticleDedupeKeys(pool, { userId: feed.userId, feedId, keys });
+    for (const [index, item] of parsed.items.entries()) {
+      const dedupeKey = keys[index];
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
       const baseUrl = item.link ?? parsed.link ?? feed.url;
       const client = await pool.connect();
       try {
@@ -343,7 +352,7 @@ export async function fetchAndIngestFeed(
         const created = await deps.insertArticleIgnoreDuplicate(client, {
           userId: feed.userId,
           feedId,
-          dedupeKey: buildDedupeKey(item),
+          dedupeKey,
           title: item.title || '(untitled)',
           link: item.link,
           author: item.author,

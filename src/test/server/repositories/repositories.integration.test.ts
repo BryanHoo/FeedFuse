@@ -11,6 +11,8 @@ import {
   getArticleById,
   insertArticleIgnoreDuplicate,
   markAllRead,
+  searchArticles,
+  setArticleFulltext,
   setArticleRead,
   setArticleStarred,
 } from '@/server/domains/articles/repositories/articlesRepo';
@@ -99,6 +101,29 @@ describe.skipIf(!databaseUrl)('repositories (integration)', () => {
       expect(second).not.toBeNull();
       const changed = await markAllRead(pool, { feedId: feed.id });
       expect(changed).toBeGreaterThanOrEqual(1);
+    } finally {
+      await deleteFeed(pool, feed.id);
+    }
+  });
+
+  it('searches visible text with literal wildcards and follows fulltext changes', async () => {
+    const pool = getPool();
+    const feed = await createFeed(pool, { title: 'Search', url: 'https://example.com/search.xml' });
+    try {
+      const article = await insertArticleIgnoreDuplicate(pool, {
+        feedId: feed.id, dedupeKey: 'guid:search', title: 'SearchFixture',
+        contentHtml: '<p>正文 99%_a</p><script>hidden</script><style>hidden</style>',
+      });
+      const search = (term: string, userId = '1') =>
+        searchArticles(pool, { userId, keyword: 'searchfixture ' + term });
+      expect(await search('99%_a')).toMatchObject([{ id: article!.id, excerpt: '正文 99%_a' }]);
+      expect(await search('99_a')).toEqual([]);
+      expect(await search('99%a')).toEqual([]);
+      expect(await search('hidden')).toEqual([]);
+      expect(await search('正文', '2')).toEqual([]);
+      await setArticleFulltext(pool, article!.id, { contentFullHtml: '<p>更新全文</p>', sourceUrl: null });
+      expect(await search('正文')).toEqual([]);
+      expect(await search('全文')).toMatchObject([{ id: article!.id, excerpt: '更新全文' }]);
     } finally {
       await deleteFeed(pool, feed.id);
     }

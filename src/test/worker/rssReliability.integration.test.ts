@@ -133,6 +133,16 @@ describe.skipIf(!databaseUrl)('RSS reliability (isolated PostgreSQL and pg-boss)
     expect(await validators()).toEqual({ etag: 'new-etag', last_modified: 'new-modified' });
   });
 
+  it('enqueues only one job across concurrent and repeated fetches of the same article', async () => {
+    const deps = ingestionDeps();
+    const fetch = () => fetchAndIngestFeed(boss, feedId, { deps });
+    const results = await Promise.all([fetch(), fetch()]);
+    expect(results.map(result => result.inserted).sort()).toEqual([0, 1]);
+    expect(await fetch()).toEqual({ inserted: 0, errorMessage: null });
+    expect((await pool.query('select dedupe_key from articles')).rows).toEqual([{ dedupe_key: 'guid:item-1' }]);
+    expect(await boss.findJobs(JOB_ARTICLE_FILTER)).toHaveLength(1);
+  });
+
   it('reuses old validators after parse failure and processes the unchanged body on retry', async () => {
     const deps = ingestionDeps();
     deps.parseFeed.mockRejectedValueOnce(new Error('Injected XML parse failure'));

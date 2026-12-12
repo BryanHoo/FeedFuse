@@ -170,6 +170,8 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 从 `0.6.0` 升级到 `0.6.1` 没有新增数据库迁移、依赖或环境变量。Web 与 Worker 同时升级到 `0.6.1`，保留现有配置；升级后点击 `有新文章` 加载成功会将文章列表回到顶部，当前选中文章仍保留。
 
+首次部署包含 `0040_article_search_body.sql` 的版本时，迁移会重写并锁定 `articles` 表，为历史文章生成搜索正文。大库请提前备份、预留重写表和索引所需的磁盘空间，并安排维护窗口。迁移完成后再启动新版 Web。
+
 如果需要固定版本，把 `compose.yaml` 中两个镜像同时改为同一个已发布版本：
 
 - `ghcr.io/bryanhoo/feedfuse-web:0.6.1`

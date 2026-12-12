@@ -27,6 +27,7 @@ function setup() {
       }],
     }),
     sanitizeContent: vi.fn((html: string) => html),
+    listExistingArticleDedupeKeys: vi.fn().mockResolvedValue(new Set()),
     insertArticleIgnoreDuplicate: vi.fn().mockResolvedValue({ id: 'article-1' }),
     insertArticleMediaAttachments: vi.fn(),
     pruneFeedArticlesToLimit: vi.fn(),
@@ -38,6 +39,18 @@ function setup() {
 }
 
 describe('RSS ingestion reliability', () => {
+  it('skips stored and repeated keys before cleaning HTML or starting transactions', async () => {
+    const { deps, pool, boss, run } = setup();
+    const parsed = await deps.parseFeed();
+    const fresh = { ...parsed.items[0], guid: 'new', contentHtml: '<p>New</p>' };
+    parsed.items.push(fresh, { ...fresh, contentHtml: '<p>Duplicate</p>' });
+    deps.listExistingArticleDedupeKeys.mockResolvedValue(new Set(['guid:item-1']));
+    expect(await run()).toEqual({ inserted: 1, errorMessage: null });
+    expect(deps.sanitizeContent.mock.calls.map(([html]) => html)).toEqual(['<p>New</p>']);
+    expect(pool.connect).toHaveBeenCalledOnce();
+    expect(boss.send).toHaveBeenCalledOnce();
+  });
+
   it.each(['timeout', 'ECONNRESET'])('rejects temporary %s failures without settling feed state', async (message) => {
     const { deps, run } = setup();
     deps.fetchFeedXml.mockRejectedValue(new Error(message));
@@ -83,10 +96,11 @@ describe('RSS ingestion reliability', () => {
     expect(deps.recordFeedFetchResult).toHaveBeenCalledOnce();
   });
 
-  it.each(['parse', 'insert', 'send', 'prune'])('preserves validators after %s failure', async (stage) => {
+  it.each(['parse', 'lookup', 'insert', 'send', 'prune'])('preserves validators after %s failure', async (stage) => {
     const { deps, boss, pool, run } = setup();
     const failure = new Error(`${stage} failure`);
     if (stage === 'parse') deps.parseFeed.mockRejectedValue(failure);
+    if (stage === 'lookup') deps.listExistingArticleDedupeKeys.mockRejectedValue(failure);
     if (stage === 'insert') deps.insertArticleIgnoreDuplicate.mockRejectedValue(failure);
     if (stage === 'send') boss.send.mockRejectedValue(failure);
     if (stage === 'prune') deps.pruneFeedArticlesToLimit.mockRejectedValue(failure);

@@ -188,8 +188,7 @@ function buildExcerpt(input: {
   terms: string[];
 }): string {
   const normalizedSummary = input.summary?.trim() ?? '';
-  const normalizedBody = stripHtml(input.bodyText);
-  const preferredText = normalizedSummary || normalizedBody;
+  const preferredText = normalizedSummary || stripHtml(input.bodyText);
 
   if (!preferredText) {
     return '';
@@ -286,6 +285,19 @@ export async function insertArticleIgnoreDuplicate(
     ],
   );
   return rows[0] ?? null;
+}
+
+export async function listExistingArticleDedupeKeys(
+  pool: DbClient,
+  input: { userId: string; feedId: string; keys: string[] },
+): Promise<Set<string>> {
+  if (!input.keys.length) return new Set();
+  const { rows } = await pool.query<{ dedupeKey: string }>(
+    `select dedupe_key as "dedupeKey" from articles
+     where user_id = $1 and feed_id = $2 and dedupe_key = any($3::text[])`,
+    [input.userId, input.feedId, input.keys],
+  );
+  return new Set(rows.map(row => row.dedupeKey));
 }
 
 export async function getArticleByFeedAndDedupeKey(
@@ -404,38 +416,7 @@ export async function searchArticles(
   }
 
   const limit = Math.min(Math.max(input.limit ?? 20, 1), 50);
-  const searchableSql = `
-    trim(
-      concat_ws(
-        ' ',
-        coalesce(articles.title_zh, ''),
-        coalesce(articles.title, ''),
-        coalesce(articles.title_original, ''),
-        coalesce(articles.summary, ''),
-        regexp_replace(
-          regexp_replace(
-            regexp_replace(coalesce(articles.content_full_html, articles.content_html, ''), '<script[\\s\\S]*?<\\/script>', ' ', 'gi'),
-            '<style[\\s\\S]*?<\\/style>',
-            ' ',
-            'gi'
-          ),
-          '<[^>]+>',
-          ' ',
-          'g'
-        )
-      )
-    )
-  `;
-  const params: Array<string | number> = [normalizeUserId(input.userId)];
-  const searchConditions = terms.map((term) => {
-    params.push(`%${escapeLikePattern(term)}%`);
-    return `${searchableSql} ilike $${params.length} escape '\\'`;
-  });
-
-  params.push(`%${escapeLikePattern(normalizedKeyword)}%`);
-  const exactKeywordParamIndex = params.length;
-  params.push(limit);
-  const limitParamIndex = params.length;
+  const patterns = terms.map(term => `%${escapeLikePattern(term)}%`);
 
   const { rows } = await pool.query<ArticleSearchRow>(
     `
@@ -447,36 +428,27 @@ export async function searchArticles(
         articles.title_original as "titleOriginal",
         articles.title_zh as "titleZh",
         articles.summary,
-        regexp_replace(
-          regexp_replace(
-            regexp_replace(coalesce(articles.content_full_html, articles.content_html, ''), '<script[\\s\\S]*?<\\/script>', ' ', 'gi'),
-            '<style[\\s\\S]*?<\\/style>',
-            ' ',
-            'gi'
-          ),
-          '<[^>]+>',
-          ' ',
-          'g'
-        ) as "bodyText",
+        articles.search_body_text as "bodyText",
         articles.published_at as "publishedAt"
       from articles
       inner join feeds on feeds.id = articles.feed_id
       where articles.filter_status = any('{passed,error}'::text[])
         and articles.user_id = $1
         and feeds.user_id = $1
-        and ${searchConditions.join('\n        and ')}
+        and concat_ws(' ', articles.title_zh, articles.title, articles.title_original,
+                      articles.summary, articles.search_body_text) ilike all($2::text[])
       order by
         case
-          when coalesce(articles.title_zh, articles.title, '') ilike $${exactKeywordParamIndex} escape '\\' then 0
-          when coalesce(articles.title_original, '') ilike $${exactKeywordParamIndex} escape '\\' then 1
-          when coalesce(articles.summary, '') ilike $${exactKeywordParamIndex} escape '\\' then 2
+          when coalesce(articles.title_zh, articles.title, '') ilike $3 then 0
+          when coalesce(articles.title_original, '') ilike $3 then 1
+          when coalesce(articles.summary, '') ilike $3 then 2
           else 3
         end,
         coalesce(articles.published_at, 'epoch'::timestamptz) desc,
         articles.id desc
-      limit $${limitParamIndex}
+      limit $4
     `,
-    params,
+    [normalizeUserId(input.userId), patterns, `%${escapeLikePattern(normalizedKeyword)}%`, limit],
   );
 
   return rows.map((row) => ({
