@@ -113,3 +113,7 @@ Next.js 图片优化公告的 glibc 前提不符合仓库默认 Alpine 镜像，
 ## 0.6.2 发布前复查
 
 2026-12-12 对旧锁文件运行 `pnpm audit --prod`，发现 Next.js 的 7 条中危告警。将 `next` 从 `16.4.1` 升级到 `16.4.5` 后，生产依赖审计显示无已知漏洞。审计按锁文件检查生产依赖。见 [Next.js 安全发布](https://github.com/vercel/next.js/releases/tag/v16.4.5)。
+
+## 0.7.0 发布前复查
+
+2026-12-23 使用 npm 官方源运行 `pnpm audit --prod`，旧锁文件有 3 条高危、8 条中危告警。更新锁文件中的 `sanitize-html`、`domutils`、`parse5`、`cron-parser`、`semver` 及相关依赖后，复查未发现已知漏洞。项目依赖声明保持不变，未新增审计忽略项或版本覆盖配置。
