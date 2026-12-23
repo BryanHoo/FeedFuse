@@ -979,6 +979,45 @@ describe('ArticleList', () => {
     }
   });
 
+  it('skips thumbnail preloads while hidden and updates the current list when toggled', async () => {
+    const { useSettingsStore } = await import('../../../store/settingsStore');
+    const persistedSettings = useSettingsStore.getState().persistedSettings;
+    const setHidden = (hideArticleListImages: boolean) => {
+      act(() => useSettingsStore.setState({
+        persistedSettings: {
+          ...persistedSettings,
+          general: { ...persistedSettings.general, hideArticleListImages },
+        },
+      }));
+    };
+    const preload = setupImagePreloadMock();
+    const observer = setupIntersectionObserverMock();
+    const url = 'https://example.com/preview.jpg';
+    useAppStore.setState(({ articles }) => ({
+      articles: articles.map((article) =>
+        article.id === 'art-1' ? { ...article, previewImage: url } : article,
+      ),
+    }));
+    try {
+      setHidden(true);
+      const { container } = renderWithNotifications();
+      act(() => observer.triggerIntersect(['art-1']));
+      expect(preload.instances).toHaveLength(0);
+
+      setHidden(false);
+      act(() => observer.triggerIntersect(['art-1']));
+      act(() => preload.instances[0].triggerLoad());
+      expect(container.querySelector(`img[src="${url}"]`)).toBeInTheDocument();
+
+      setHidden(true);
+      expect(container.querySelector(`img[src="${url}"]`)).not.toBeInTheDocument();
+    } finally {
+      act(() => useSettingsStore.setState({ persistedSettings }));
+      preload.restore();
+      observer.restore();
+    }
+  });
+
   it('renders preview image only after preload succeeds', async () => {
     const previewImageUrl = 'https://example.com/preview.jpg';
     const preload = setupImagePreloadMock();

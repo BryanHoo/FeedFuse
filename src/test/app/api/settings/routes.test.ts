@@ -96,10 +96,10 @@ vi.mock('@/server/integrations/ai/cleanupAiRuntimeState', () => ({
 }));
 
 describe('/api/settings', () => {
-  it('saves and reads the no-image mode preference', async () => {
+  it('saves and reads media visibility preferences', async () => {
     const settings = {
       ...structuredClone(defaultPersistedSettings),
-      general: { ...defaultPersistedSettings.general, noImageMode: true },
+      general: { ...defaultPersistedSettings.general, noImageMode: true, hideArticleListImages: true },
     };
     getUiSettingsMock.mockResolvedValue(defaultPersistedSettings);
     updateUiSettingsMock.mockImplementation(async (_client, _userId, value) => value);
@@ -108,19 +108,19 @@ describe('/api/settings', () => {
       method: 'PUT', body: JSON.stringify({ settings, secrets: {} }),
     }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ data: { settings: { general: { noImageMode: true } } } });
+    expect(await response.json()).toMatchObject({ data: { settings: { general: { noImageMode: true, hideArticleListImages: true } } } });
     expect(updateUiSettingsMock).toHaveBeenCalledWith(client, '1', settings);
 
     getUiSettingsMock.mockResolvedValue(settings);
-    expect(await (await mod.GET()).json()).toMatchObject({ data: { general: { noImageMode: true } } });
+    expect(await (await mod.GET()).json()).toMatchObject({ data: { general: { noImageMode: true, hideArticleListImages: true } } });
   });
 
-  it('rejects a non-boolean no-image mode before writing settings', async () => {
+  it.each(['noImageMode', 'hideArticleListImages'])('rejects a non-boolean %s before writing settings', async (field) => {
     const mod = await import('../../../../app/api/settings/route');
     const response = await mod.PUT(new Request('http://localhost/api/settings', {
       method: 'PUT', body: JSON.stringify({
         ...defaultPersistedSettings,
-        general: { ...defaultPersistedSettings.general, noImageMode: 'true' },
+        general: { ...defaultPersistedSettings.general, [field]: 'true' },
       }),
     }));
     expect(response.status).toBe(400);

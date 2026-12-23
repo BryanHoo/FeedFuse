@@ -20,6 +20,7 @@ export const settingsWriteSchema: z.ZodType<PersistedSettings> = z.strictObject(
     fontFamily: z.enum(['sans', 'serif']),
     lineHeight: z.enum(['compact', 'normal', 'relaxed']),
     noImageMode: z.boolean(),
+    hideArticleListImages: z.boolean(),
     autoMarkReadEnabled: z.boolean(),
     autoMarkReadDelayMs: z.union([z.literal(0), z.literal(2000), z.literal(5000)]),
     defaultUnreadOnlyInAll: z.boolean(),

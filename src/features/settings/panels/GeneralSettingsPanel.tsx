@@ -51,16 +51,33 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
         <div className="flex flex-col divide-y divide-border">
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
             <SettingTooltipLabel
-              label="无图片模式"
-              description="文章正文图片仅显示小占位，点击后加载"
+              label="隐藏正文媒体"
+              description="文章中的图片、视频和音频仅显示占位，点击后加载"
               className="text-sm font-medium text-foreground"
             />
             <Switch
-              aria-label="无图片模式"
+              aria-label="隐藏正文媒体"
               checked={general.noImageMode}
               onCheckedChange={(checked) =>
                 onChange((nextDraft) => {
                   nextDraft.persisted.general.noImageMode = checked;
+                })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+            <SettingTooltipLabel
+              label="隐藏中栏图片预览"
+              description="不加载或显示中栏文章列表中的缩略图"
+              className="text-sm font-medium text-foreground"
+            />
+            <Switch
+              aria-label="隐藏中栏图片预览"
+              checked={general.hideArticleListImages}
+              onCheckedChange={(checked) =>
+                onChange((nextDraft) => {
+                  nextDraft.persisted.general.hideArticleListImages = checked;
                 })
               }
             />

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSettingsStore } from "../../../store/settingsStore";
 import { useAppStore } from "../../../store/appStore";
 import { formatRelativeTime } from "../../../utils/date";
 import {
@@ -278,6 +279,9 @@ export default function ArticleList({
     [feeds],
   );
 
+  const hideArticleListImages = useSettingsStore(
+    (state) => state.persistedSettings.general.hideArticleListImages,
+  );
   const derivedState = useMemo(
     () =>
       buildArticleListDerivedState({
@@ -286,6 +290,7 @@ export default function ArticleList({
         selectedView: renderedSelectedView,
         selectedArticleId,
         displayMode: effectiveDisplayMode,
+        hideArticleListImages,
         showUnreadFilterActive,
         retainedVisibleArticleIds: sessionVisibleArticleIds,
         aiDigestFeedIds,
@@ -296,6 +301,7 @@ export default function ArticleList({
       articles,
       effectiveDisplayMode,
       feeds,
+      hideArticleListImages,
       referenceTime,
       selectedArticleId,
       renderedSelectedView,

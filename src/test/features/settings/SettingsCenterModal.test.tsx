@@ -598,18 +598,21 @@ describe('SettingsCenterModal', () => {
     ).not.toHaveClass('rounded-lg');
   });
 
-  it('automatically saves no-image mode from general settings', async () => {
+  it.each([
+    ['隐藏正文媒体', 'noImageMode', 'hideArticleListImages'],
+    ['隐藏中栏图片预览', 'hideArticleListImages', 'noImageMode'],
+  ] as const)('单独保存「%s」', async (label, field, other) => {
     resetSettingsStore();
     renderWithNotifications();
     fireEvent.click(screen.getByLabelText('打开设置'));
-    const toggle = await screen.findByRole('switch', { name: '无图片模式' });
+    const toggle = await screen.findByRole('switch', { name: label });
     expect(toggle).not.toBeChecked();
 
     fireEvent.click(toggle);
 
     await waitFor(() => {
-      expect(useSettingsStore.getState().persistedSettings.general.noImageMode).toBe(true);
-      expect(JSON.parse(lastSettingsPutBodyText!).settings.general.noImageMode).toBe(true);
+      expect(useSettingsStore.getState().persistedSettings.general[field]).toBe(true);
+      expect(JSON.parse(lastSettingsPutBodyText!).settings.general).toMatchObject({ [field]: true, [other]: false });
     });
     expect(toggle).toBeChecked();
   });

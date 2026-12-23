@@ -33,6 +33,7 @@ interface BuildArticleListDerivedStateInput {
   selectedView: ViewType;
   selectedArticleId: string | null;
   displayMode: 'card' | 'list';
+  hideArticleListImages?: boolean;
   showUnreadFilterActive: boolean;
   retainedVisibleArticleIds: Set<string>;
   aiDigestFeedIds: Set<string>;
@@ -168,6 +169,9 @@ export function buildArticleListDerivedState(
       article,
     });
     totalVirtualHeight += articleRowHeight;
+
+    // 隐藏时不生成预览索引，避免中栏继续预加载缩略图。
+    if (input.hideArticleListImages) continue;
 
     const previewImage = article.previewImage ?? getPreviewImage(article.content);
     if (!previewImage) {

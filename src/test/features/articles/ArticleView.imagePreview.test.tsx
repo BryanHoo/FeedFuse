@@ -397,6 +397,32 @@ describe('ArticleView image preview', () => {
     expect(screen.queryByRole('dialog', { name: '图片预览' })).not.toBeInTheDocument();
   });
 
+  it('defers inline media and restores only the requested player', async () => {
+    setNoImageMode(true);
+    await renderArticleViewWithContent(
+      '<video controls poster="/cover.jpg"><source src="/clip.mp4"><track src="/captions.vtt"></video><audio controls src="/sound.mp3"></audio>',
+    );
+    const content = screen.getByTestId('article-html-content');
+    expect(content.querySelector('video, audio, source, track')).toBeNull();
+
+    const button = within(content).getByRole('button', { name: '加载视频' });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Enter' });
+    const video = content.querySelector('video');
+    expect(video).toHaveFocus();
+    expect(video).toHaveAttribute('poster', '/cover.jpg');
+    expect(video).toHaveClass('rounded-lg');
+    expect(content.querySelector('video source')).toHaveAttribute('src', '/clip.mp4');
+    expect(content.querySelector('video track')).toHaveAttribute('src', '/captions.vtt');
+    expect(content.querySelector('audio')).toBeNull();
+
+    fireEvent.click(within(content).getByRole('button', { name: '加载音频' }));
+    expect(content.querySelector('audio')).toHaveAttribute('src', '/sound.mp3');
+    setNoImageMode(false);
+    setNoImageMode(true);
+    expect(content.querySelector('video, audio')).toBeNull();
+  });
+
   it('renders playable article videos without image preview affordances', async () => {
     await renderArticleViewWithContent(
       '<p>Intro</p><video src="https://cdn.example.com/story.mp4" poster="https://cdn.example.com/poster.jpg" controls="controls"><source src="https://cdn.example.com/story.webm" type="video/webm" /></video>',

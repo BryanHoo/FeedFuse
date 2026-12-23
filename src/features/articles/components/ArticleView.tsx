@@ -47,9 +47,10 @@ import {
 import ArticleScrollAssist from "./ArticleScrollAssist";
 import ArticleImagePreview from "./ArticleImagePreview";
 import {
-  deferArticleImages,
-  loadArticleImagePlaceholder,
+  deferArticleMedia,
+  loadArticleMediaPlaceholder,
   prepareArticleImagePreview,
+  prepareArticleVideo,
 } from "../utils/articleImageLoading";
 import AiSummaryInlineText from "./AiSummaryInlineText";
 import ReaderToolbarIconButton from "../../reader/components/ReaderToolbarIconButton";
@@ -79,6 +80,50 @@ function getPlayableMediaAttachment(
       const mimeType = attachment.mimeType.toLowerCase();
       return attachment.url && (mimeType.startsWith("audio/") || mimeType.startsWith("video/"));
     }) ?? null
+  );
+}
+
+function focusAttachmentPlayer(player: HTMLMediaElement | null) {
+  player?.focus();
+}
+
+function AttachmentPlayer({ attachment, hiddenByDefault }: {
+  attachment: { url: string; mimeType: string };
+  hiddenByDefault: boolean;
+}) {
+  // 切换文章、附件或隐藏设置时由 key 重置，避免沿用上一次的加载选择。
+  const [loaded, setLoaded] = useState(!hiddenByDefault);
+  const isAudio = attachment.mimeType.toLowerCase().startsWith("audio/");
+  if (!loaded) {
+    return (
+      <Button
+        type="button"
+        variant="secondary"
+        size="compact"
+        className="mb-5 cursor-pointer"
+        onClick={() => setLoaded(true)}
+      >
+        点击加载{isAudio ? "音频" : "视频"}
+      </Button>
+    );
+  }
+
+  const Player = isAudio ? "audio" : "video";
+  return (
+    <section
+      className="mb-5 rounded-lg border border-border/65 bg-card/70 p-3"
+      aria-label="播客播放器"
+    >
+      <Player
+        ref={hiddenByDefault ? focusAttachmentPlayer : undefined}
+        tabIndex={0}
+        data-testid="article-media-player"
+        className={isAudio ? "w-full" : "max-h-[28rem] w-full rounded-md bg-black"}
+        src={attachment.url}
+        controls
+        preload="metadata"
+      />
+    </section>
   );
 }
 
@@ -723,8 +768,8 @@ export default function ArticleView({
       const eventTarget = event.target;
       if (!(eventTarget instanceof Element)) return;
 
-      // 首次点击仅加载目标图片；阻止外层链接跳转，并留待下次点击打开大图。
-      if (loadArticleImagePlaceholder(eventTarget)) {
+      // 首次点击仅加载目标媒体，阻止外层链接跳转。
+      if (loadArticleMediaPlaceholder(eventTarget)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -758,7 +803,7 @@ export default function ArticleView({
       const target = event.target;
       if (!(target instanceof Element)) return;
 
-      if (loadArticleImagePlaceholder(target)) {
+      if (loadArticleMediaPlaceholder(target)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -780,16 +825,16 @@ export default function ArticleView({
         article?.content ||
         ""
       : article?.content || "";
-  const imageSafeBodyHtml = useMemo(
-    // 必须先处理图片，再进入翻译、加粗和高亮的 HTML 解析，避免中间文档提前加载资源。
-    () => general.noImageMode ? deferArticleImages(sourceBodyHtml) : sourceBodyHtml,
+  const mediaSafeBodyHtml = useMemo(
+    // 必须先处理媒体，再进入翻译、加粗和高亮的 HTML 解析，避免中间文档提前加载资源。
+    () => general.noImageMode ? deferArticleMedia(sourceBodyHtml) : sourceBodyHtml,
     [sourceBodyHtml, general.noImageMode],
   );
   const bodyHtml = useMemo(
     () => aiTranslationViewing && hasImmersiveSegments
-      ? buildImmersiveHtml(imageSafeBodyHtml, immersiveTranslation.segments)
-      : imageSafeBodyHtml,
-    [aiTranslationViewing, hasImmersiveSegments, imageSafeBodyHtml, immersiveTranslation.segments],
+      ? buildImmersiveHtml(mediaSafeBodyHtml, immersiveTranslation.segments)
+      : mediaSafeBodyHtml,
+    [aiTranslationViewing, hasImmersiveSegments, mediaSafeBodyHtml, immersiveTranslation.segments],
   );
   const normalizedBodyHtml = useMemo(() => normalizeArticleHtml(bodyHtml), [bodyHtml]);
   const highlightedBodyHtml = useMemo(
@@ -818,10 +863,7 @@ export default function ArticleView({
     }
 
     for (const node of container.querySelectorAll("video")) {
-      if (!(node instanceof HTMLVideoElement)) continue;
-
-      // 文章正文视频来自已清洗 HTML，这里只补齐阅读器内的响应式呈现样式。
-      node.classList.add("my-5", "w-full", "max-w-full", "rounded-lg", "bg-black");
+      prepareArticleVideo(node);
     }
   }, [currentArticleId, articleBodyMarkup]);
 
@@ -1105,28 +1147,11 @@ export default function ArticleView({
             </div>
 
             {playableMediaAttachment ? (
-              <section
-                className="mb-5 rounded-lg border border-border/65 bg-card/70 p-3"
-                aria-label="播客播放器"
-              >
-                {playableMediaAttachment.mimeType.toLowerCase().startsWith("audio/") ? (
-                  <audio
-                    data-testid="article-media-player"
-                    className="w-full"
-                    src={playableMediaAttachment.url}
-                    controls
-                    preload="metadata"
-                  />
-                ) : (
-                  <video
-                    data-testid="article-media-player"
-                    className="max-h-[28rem] w-full rounded-md bg-black"
-                    src={playableMediaAttachment.url}
-                    controls
-                    preload="metadata"
-                  />
-                )}
-              </section>
+              <AttachmentPlayer
+                key={`${article.id}:${general.noImageMode}:${playableMediaAttachment.url}`}
+                attachment={playableMediaAttachment}
+                hiddenByDefault={general.noImageMode}
+              />
             ) : null}
 
             {fulltextLoading ? (

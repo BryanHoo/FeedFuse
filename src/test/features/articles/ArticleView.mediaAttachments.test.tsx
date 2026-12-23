@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ArticleView from '../../../features/articles/components/ArticleView';
 import { useAppStore } from '../../../store/appStore';
@@ -31,7 +31,7 @@ function setupResizeObserverMock() {
   vi.stubGlobal('ResizeObserver', MockResizeObserver as unknown as typeof ResizeObserver);
 }
 
-async function renderWithAttachment(mimeType: string, url: string) {
+async function renderWithAttachment(mimeType: string, url: string, noImageMode = false) {
   setupResizeObserverMock();
   const apiClient = await import('@/lib/api/apiClient');
   vi.mocked(apiClient.getArticleTasks).mockResolvedValue(idleTasks);
@@ -42,6 +42,7 @@ async function renderWithAttachment(mimeType: string, url: string) {
       ...structuredClone(defaultPersistedSettings),
       general: {
         ...structuredClone(defaultPersistedSettings.general),
+        noImageMode,
         autoMarkReadEnabled: false,
         autoMarkReadDelayMs: 0,
       },
@@ -107,6 +108,18 @@ describe('ArticleView media attachments', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     useAppStore.setState({ articles: [], feeds: [], selectedArticleId: null });
+  });
+
+  it.each([
+    ['audio/mpeg', '音频'],
+    ['video/mp4', '视频'],
+  ])('defers %s attachments until requested', async (mimeType, label) => {
+    const url = 'https://pod.example.com/episode';
+    await renderWithAttachment(mimeType, url, true);
+    expect(screen.queryByTestId('article-media-player')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `点击加载${label}` }));
+    expect(screen.getByTestId('article-media-player')).toHaveAttribute('src', url);
+    expect(screen.getByTestId('article-media-player')).toHaveFocus();
   });
 
   it('renders an audio player for audio podcast attachments', async () => {
