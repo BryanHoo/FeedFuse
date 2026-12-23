@@ -4,7 +4,7 @@
 
 如果你是要本地改代码或调试实现，请改看 [开发指南](./development.md)。
 
-当前版本支持 `linux/amd64` 与 `linux/arm64`。发布页提供 `compose.yaml`、`default.env.example` 和 `feedfuse-deploy-0.6.2.tar.gz`，压缩包内的环境变量示例文件名为 `.env.example`。见 [`v0.6.2` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.6.2)。
+当前版本支持 `linux/amd64` 与 `linux/arm64`。发布页提供 `compose.yaml`、`default.env.example` 和 `feedfuse-deploy-0.7.0.tar.gz`，压缩包内的环境变量示例文件名为 `.env.example`。见 [`v0.7.0` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.7.0)。
 
 ## 推荐方式
 
@@ -172,12 +172,14 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 从 `0.6.1` 或更早版本升级到 `0.6.2` 时，迁移 `0040_article_search_body.sql` 会锁定并重写 `articles` 表，为历史文章生成搜索正文。大库请提前备份、预留重写表和索引所需的磁盘空间，并安排维护窗口。Compose 启动新版 Web 和 Worker 时会自动执行迁移，迁移完成后再启动应用进程。
 
+从 `0.6.2` 升级到 `0.7.0` 无需新增数据库迁移或环境变量。原有「无图片模式」设置会沿用到「隐藏正文媒体」，「隐藏中栏图片预览」默认关闭。升级后请刷新已打开的阅读器页面再修改设置。
+
 如果需要固定版本，把 `compose.yaml` 中两个镜像同时改为同一个已发布版本：
 
-- `ghcr.io/bryanhoo/feedfuse-web:0.6.2`
-- `ghcr.io/bryanhoo/feedfuse-worker:0.6.2`
+- `ghcr.io/bryanhoo/feedfuse-web:0.7.0`
+- `ghcr.io/bryanhoo/feedfuse-worker:0.7.0`
 
-默认的 `latest` 通道会跟随正式版本更新。固定版本时两个镜像都使用 `0.6.2` 标签。回退镜像时，已应用的迁移仍保留在数据库中，请同时评估是否需要恢复数据库备份。
+默认的 `latest` 通道会跟随正式版本更新。固定版本时两个镜像都使用 `0.7.0` 标签。回退镜像时，已应用的迁移仍保留在数据库中，请同时评估是否需要恢复数据库备份。
 
 完成配置修改后，拉取镜像并重建服务：
 

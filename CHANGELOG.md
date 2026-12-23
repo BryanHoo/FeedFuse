@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+现在可以在 `设置中心 → 通用` 中分别控制正文媒体和中栏缩略图的加载。
+
+### 新增
+
+- 开启「隐藏中栏图片预览」后，文章列表不再预加载或显示缩略图。关闭后，当前列表恢复图片预览。
+
+### 变更
+
+- 「无图片模式」更名为「隐藏正文媒体」，覆盖正文图片、视频、音频和播客附件。点击加载按钮，或用 Tab 聚焦后按 Enter 或空格，即可单独加载所需媒体。
+
+### 安全
+
+- 更新生产依赖锁文件，处理发布前审计报告的 3 条高危和 8 条中危告警。详见[依赖复查记录](https://github.com/BryanHoo/FeedFuse/blob/v0.7.0/docs/dependency-security.md)。
+
+### 升级说明
+
+- 保留原有「无图片模式」设置，中栏开关默认关闭。升级后请刷新已打开的阅读器页面再修改设置。
+- 从 `0.6.2` 升级无需新增数据库迁移或环境变量。请同时升级 Web 和 Worker。更早版本请先查看[升级说明](https://github.com/BryanHoo/FeedFuse/blob/v0.7.0/docs/deploy.md#7-升级)。
+
 ## [0.6.2] - 2026-12-12
 
 这一版修复阅读器的新文章检测与分页，并降低轮询、搜索和 RSS 刷新的开销。
@@ -352,7 +373,8 @@
 - 修复图片代理、全文抓取、AI 任务状态、OPML 图标回填、阅读器选中态与多处可访问性和构建问题。
 - 增强 RSS 拉取异常提示、错误映射与配置校验，降低边界场景下的失败率。
 
-[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.5.0...v0.6.0
