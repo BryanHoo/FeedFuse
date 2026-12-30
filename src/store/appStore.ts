@@ -280,6 +280,10 @@ function ensureUncategorizedCategory(categories: Category[], expandedById: Map<s
   });
 }
 
+function indexCategoryNames(categories: Category[]) {
+  return new Map(categories.map((category) => [category.id, category.name]));
+}
+
 function findCategoryById(categories: Category[], id: string): Category | undefined {
   return categories.find((item) => item.id === id);
 }
@@ -1067,7 +1071,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         }));
         ensureUncategorizedCategory(categories, expandedById);
 
-        const feeds = snapshot.feeds.map((feed) => mapFeedDto(feed, categories));
+        // 整份快照只建一次分类索引，避免每个订阅源都重新遍历分类。
+        const categoryNameById = indexCategoryNames(categories);
+        const feeds = snapshot.feeds.map((feed) => mapFeedDto(feed, categoryNameById));
         const isVisibleView = state.selectedView === view;
         const preservedSelectedArticle = isVisibleView
           ? getSelectedArticleFromState(state) ?? undefined
@@ -1234,10 +1240,19 @@ export const useAppStore = create<AppState>((set, get) => ({
           return;
         }
         const version = ++articleMutationVersion;
-        set((state) => ({
-          ...updateArticleCollections(state, (article) => {
+        set((state) => {
+          // 本地批量已读不覆盖 Fever 的远端状态，所有视图缓存共用这份排除名单。
+          const feverFeedIds = new Set<string>();
+          const feeds = state.feeds.map((feed) => {
+            if (feed.provider === 'fever') {
+              feverFeedIds.add(feed.id);
+              return feed;
+            }
+            return !feedId || feed.id === feedId ? { ...feed, unreadCount: 0 } : feed;
+          });
+          const collections = updateArticleCollections(state, (article) => {
             if (feedId && article.feedId !== feedId) return article;
-            if (state.feeds.find((feed) => feed.id === article.feedId)?.provider === 'fever') return article;
+            if (feverFeedIds.has(article.feedId)) return article;
             const operations = articleFlagOperations.get(article.id) ?? {};
             if (operations.isRead?.pending) {
               // 单篇写入随后失败时也不能撤销已经成功的批量已读。
@@ -1247,11 +1262,9 @@ export const useAppStore = create<AppState>((set, get) => ({
             }
             articleFlagOperations.set(article.id, operations);
             return article.isRead ? article : { ...article, isRead: true };
-          }),
-          feeds: state.feeds.map((feed) => (!feedId || feed.id === feedId) && feed.provider !== 'fever'
-            ? { ...feed, unreadCount: 0 }
-            : feed),
-        }));
+          });
+          return { ...collections, feeds };
+        });
         runImmediateSuccess({ actionKey: 'article.markAllRead' });
       })
       .catch((err) => {
@@ -1263,8 +1276,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addFeed: async (payload) => {
     const created = await createFeed(payload, { notifyOnError: false });
-    const categories = get().categories;
-    const mapped = mapFeedDto(created, categories);
+    const mapped = mapFeedDto(created, indexCategoryNames(get().categories));
 
     set((state) => ({
       feeds: state.feeds.some((item) => item.id === mapped.id)
@@ -1281,8 +1293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addAiDigest: async (payload) => {
     const created = await createAiDigest(payload, { notifyOnError: false });
-    const categories = get().categories;
-    const mapped = mapFeedDto(created, categories);
+    const mapped = mapFeedDto(created, indexCategoryNames(get().categories));
 
     set((state) => ({
       feeds: state.feeds.some((item) => item.id === mapped.id) ? state.feeds : [...state.feeds, mapped],
@@ -1306,7 +1317,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       notifyOnError: false,
     });
     set((state) => {
-      const categoryNameById = new Map(state.categories.map((category) => [category.id, category.name]));
+      const categoryNameById = indexCategoryNames(state.categories);
 
       return {
         feeds: state.feeds.map((feed) => {
@@ -1345,7 +1356,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateFeed: async (feedId, patch, options) => {
     const updated = await patchFeed(feedId, patch, { notifyOnError: false });
     set((state) => {
-      const categoryNameById = new Map(state.categories.map((category) => [category.id, category.name]));
+      const categoryNameById = indexCategoryNames(state.categories);
 
       return {
         feeds: state.feeds.map((feed) => {

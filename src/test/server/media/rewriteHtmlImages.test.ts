@@ -22,4 +22,13 @@ describe('rewriteHtmlImages', () => {
     expect(rewriteHtmlImages(null, (url) => url)).toBeNull();
     expect(rewriteHtmlImages(undefined, (url) => url)).toBeNull();
   });
+
+  it('keeps nested rewrites in separate documents', () => {
+    const result = rewriteHtmlImages('<p>A<img src="a"></p>', (url) => {
+      const other = rewriteHtmlImages('<img src="b">', (src) => `/other/${src}`);
+      expect(other).toBe('<img src="/other/b">');
+      return `/current/${url}`;
+    });
+    expect(result).toBe('<p>A<img src="/current/a"></p>');
+  });
 });

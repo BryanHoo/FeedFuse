@@ -1,4 +1,4 @@
-import { JSDOM } from 'jsdom';
+import { parseArticleHtml } from '../parseArticleHtml';
 
 function rewriteSrcset(value: string, rewriteUrl: (url: string) => string): string {
   return value
@@ -21,8 +21,7 @@ export function rewriteHtmlImages(
 ): string | null {
   if (!html) return null;
 
-  const dom = new JSDOM(`<body>${html}</body>`);
-  const { document } = dom.window;
+  const document = parseArticleHtml(`<body>${html}</body>`);
 
   document.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src');

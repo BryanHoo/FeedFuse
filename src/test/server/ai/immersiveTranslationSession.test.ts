@@ -20,6 +20,18 @@ describe('immersiveTranslationSession', () => {
     });
   });
 
+  it('counts skipped siblings by tag and restarts paths inside each parent', () => {
+    const segments = extractImmersiveSegments(
+      '<section><p></p><h2>A</h2><p><code>x</code></p><p>B</p></section>' +
+      '<section><p>C <code>y</code> D</p></section>',
+    );
+    expect(segments.map(({ segmentIndex, text, domPath }) => [segmentIndex, text, domPath])).toEqual([
+      [0, 'A', 'body[0]>section[0]>h2[0]'],
+      [1, 'B', 'body[0]>section[0]>p[2]'],
+      [2, 'C D', 'body[0]>section[1]>p[0]'],
+    ]);
+  });
+
   it('hashSourceHtml returns stable sha256 hash', () => {
     const hash = hashSourceHtml('<article><p>A</p></article>');
     expect(hash).toHaveLength(64);

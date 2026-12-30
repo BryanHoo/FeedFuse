@@ -62,6 +62,8 @@ function normalizeVisibleText(value: string): string {
 }
 
 export function extractNormalizedVisibleText(element: Element): string {
+  // 仅在确实需要剔除代码时克隆节点，避免改动双语重建要用的原文。
+  if (!element.querySelector('code, pre')) return normalizeVisibleText(element.textContent ?? '');
   const cloned = element.cloneNode(true) as Element;
   cloned.querySelectorAll('code, pre').forEach((node) => node.remove());
   return normalizeVisibleText(cloned.textContent ?? '');

@@ -403,7 +403,7 @@ describe('appStore api integration', () => {
       content: '<p>缓存正文</p>',
     };
     useAppStore.setState({
-      feeds: [mapFeedDto(createSnapshotFeed('feed-1', 'Example', 3), [])],
+      feeds: [mapFeedDto(createSnapshotFeed('feed-1', 'Example', 3), new Map())],
       articles: [article],
       articleDetailCache: { 'art-1': article },
       articleSnapshotCache: { all: [article], 'feed-1': [article], starred: [article] },
@@ -666,6 +666,26 @@ describe('appStore api integration', () => {
     await flushPromises();
     expectArticleFlagEverywhere('isRead', true);
     expect(useAppStore.getState().feeds[0].unreadCount).toBe(0);
+  });
+
+  it('marks only local subscriptions as read across mixed views and caches', async () => {
+    await seedArticleMutationState();
+    const { articles, feeds } = useAppStore.getState();
+    const remote = { ...articles[0], id: 'remote', feedId: 'fever' };
+    useAppStore.setState({
+      feeds: [...feeds, { ...feeds[0], id: 'fever', provider: 'fever' }],
+      articles: [...articles, remote],
+      articleSnapshotCache: { all: [remote, ...articles] },
+    });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: { updatedCount: 3, task: null } }));
+    useAppStore.getState().markAllAsRead();
+    await flushPromises();
+
+    expectArticleFlagEverywhere('isRead', true);
+    const state = useAppStore.getState();
+    expect(state.articles[1].isRead).toBe(false);
+    expect(state.articleSnapshotCache.all[0].isRead).toBe(false);
+    expect(state.feeds.map((feed) => feed.unreadCount)).toEqual([0, 3]);
   });
 
   it('keeps inactive Fever article state when only the local fallback succeeds', async () => {

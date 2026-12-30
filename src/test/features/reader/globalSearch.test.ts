@@ -22,6 +22,14 @@ describe('globalSearch utilities', () => {
     ]);
   });
 
+  it('uses the same case and accent rules for result excerpts and article text', () => {
+    const text = 'CAFÉ café cafe';
+    const matches = highlightPlainText(text, 'café').filter((part) => part.matched);
+    expect(matches.map((part) => part.text)).toEqual(['CAFÉ', 'café']);
+    const doc = new DOMParser().parseFromString(highlightHtmlByQuery(text, 'café'), 'text/html');
+    expect(Array.from(doc.querySelectorAll('mark'), (mark) => mark.textContent)).toEqual(['CAFÉ', 'café']);
+  });
+
   it('highlights text nodes inside html without breaking element structure', () => {
     const html = '<p>Hello <strong>FeedFuse</strong> world</p>';
     const highlighted = highlightHtmlByQuery(html, 'FeedFuse world');

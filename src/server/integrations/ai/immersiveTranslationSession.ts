@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { JSDOM } from 'jsdom';
+import { parseArticleHtml } from '../parseArticleHtml';
 import { extractNormalizedVisibleText } from '@/server/integrations/ai/bilingualHtmlTranslator';
 
 export const immersiveSelectors = [
@@ -21,25 +21,27 @@ export interface ImmersiveSegment {
   domPath: string;
 }
 
-function getTagSiblingIndex(element: Element): number {
-  let index = 0;
-  let prev = element.previousElementSibling;
-  while (prev) {
-    if (prev.tagName === element.tagName) {
-      index += 1;
-    }
-    prev = prev.previousElementSibling;
+function getTagSiblingIndex(element: Element, indices: Map<Element, number>): number {
+  const cached = indices.get(element);
+  if (cached !== undefined) return cached;
+
+  // 同一父节点的子元素只遍历一次。空段落虽然不参与翻译，仍占用同标签的路径序号。
+  const counts = new Map<string, number>();
+  for (let node = element.parentElement?.firstElementChild; node; node = node.nextElementSibling) {
+    const index = counts.get(node.tagName) ?? 0;
+    indices.set(node, index);
+    counts.set(node.tagName, index + 1);
   }
-  return index;
+  return indices.get(element) ?? 0;
 }
 
-function buildDomPath(element: Element): string {
+function buildDomPath(element: Element, indices: Map<Element, number>): string {
   const parts: string[] = [];
   let current: Element | null = element;
 
   while (current && current.tagName.toLowerCase() !== 'html') {
     const tag = current.tagName.toLowerCase();
-    parts.push(`${tag}[${getTagSiblingIndex(current)}]`);
+    parts.push(`${tag}[${getTagSiblingIndex(current, indices)}]`);
     current = current.parentElement;
   }
 
@@ -47,8 +49,8 @@ function buildDomPath(element: Element): string {
 }
 
 export function extractImmersiveSegments(html: string): ImmersiveSegment[] {
-  const dom = new JSDOM(html);
-  const document = dom.window.document;
+  const document = parseArticleHtml(html);
+  const siblingIndices = new Map<Element, number>();
   const selector = immersiveSelectors.join(',');
   const elements = Array.from(document.querySelectorAll(selector));
   const segments: ImmersiveSegment[] = [];
@@ -61,7 +63,7 @@ export function extractImmersiveSegments(html: string): ImmersiveSegment[] {
       segmentIndex: segments.length,
       tagName: element.tagName.toLowerCase(),
       text,
-      domPath: buildDomPath(element),
+      domPath: buildDomPath(element, siblingIndices),
     });
   }
 
@@ -77,7 +79,6 @@ export function extractImmersiveSegments(html: string): ImmersiveSegment[] {
     }
   }
 
-  dom.window.close();
   return segments;
 }
 

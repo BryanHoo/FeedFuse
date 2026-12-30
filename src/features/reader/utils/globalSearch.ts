@@ -6,6 +6,9 @@ export interface HighlightedTextPart {
 export const GLOBAL_SEARCH_HIGHLIGHT_CLASS_NAME =
   'rounded-sm bg-warning/30 px-1 py-px font-semibold text-foreground ring-1 ring-warning/25';
 
+// 标题、摘要和正文共用比较器，保留忽略大小写、区分重音的匹配规则。
+const searchCollator = new Intl.Collator(undefined, { sensitivity: 'accent' });
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -36,7 +39,7 @@ export function highlightPlainText(value: string, query: string): HighlightedTex
 
   return parts.map((part) => ({
     text: part,
-    matched: terms.some((term) => term.localeCompare(part, undefined, { sensitivity: 'accent' }) === 0),
+    matched: terms.some((term) => searchCollator.compare(term, part) === 0),
   }));
 }
 
@@ -85,9 +88,7 @@ export function highlightHtmlByQuery(html: string, query: string): string {
     const parts = value.split(pattern).filter((part) => part.length > 0);
 
     for (const part of parts) {
-      const matched = terms.some(
-        (term) => term.localeCompare(part, undefined, { sensitivity: 'accent' }) === 0,
-      );
+      const matched = terms.some((term) => searchCollator.compare(term, part) === 0);
       if (!matched) {
         fragment.appendChild(doc.createTextNode(part));
         continue;

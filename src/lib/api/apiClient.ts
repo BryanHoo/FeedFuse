@@ -2,7 +2,6 @@ import type { FeverBatchReadTask, MarkAllReadResult } from '@/types/feverBatchRe
 import ky from 'ky';
 import type {
   Article,
-  Category,
   Feed,
   PersistedSettings,
   SystemLogsPage,
@@ -1417,8 +1416,7 @@ export async function deleteTranslationApiKey(
   );
 }
 
-export function mapFeedDto(dto: FeedDtoLike, categories: Category[]): Feed {
-  const categoryNameById = new Map(categories.map((category) => [category.id, category.name]));
+export function mapFeedDto(dto: FeedDtoLike, categoryNameById: ReadonlyMap<string, string>): Feed {
   const resolvedIconUrl =
     dto.kind === 'ai_digest' ? (dto.iconUrl ?? AI_DIGEST_ICON_URL) : dto.iconUrl;
   const normalizedTriggers = normalizeFeedAutoTriggerFlags({

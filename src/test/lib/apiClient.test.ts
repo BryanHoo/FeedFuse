@@ -78,7 +78,7 @@ describe('mapFeedDto', () => {
         lastFetchStatus: null,
         lastFetchError: null,
       } as Parameters<typeof mapFeedDto>[0],
-      [],
+      new Map(),
     );
 
     expect(mapped.kind).toBe('ai_digest');
@@ -108,7 +108,7 @@ describe('mapFeedDto', () => {
         lastFetchStatus: null,
         lastFetchError: null,
       } as Parameters<typeof mapFeedDto>[0],
-      [],
+      new Map(),
     );
 
     expect(mapped.icon).toBe('/ai-digest-icon.svg');
@@ -139,7 +139,7 @@ describe('mapFeedDto', () => {
         lastFetchError: '更新失败：源站拒绝访问（HTTP 403）',
         lastFetchRawError: 'HTTP 403 from upstream',
       },
-      [],
+      new Map(),
     );
 
     expect(mapped.fetchStatus).toBe(403);
@@ -172,7 +172,7 @@ describe('mapFeedDto', () => {
         lastFetchStatus: null,
         lastFetchError: null,
       } as Parameters<typeof mapFeedDto>[0],
-      [],
+      new Map(),
     );
 
     expect(mapped.provider).toBe('fever');
@@ -205,7 +205,7 @@ describe('mapFeedDto', () => {
         lastFetchError: null,
         isPodcast: true,
       },
-      [],
+      new Map(),
     );
 
     expect(mapped.isPodcast).toBe(true);
@@ -233,7 +233,7 @@ describe('mapFeedDto', () => {
         fetchIntervalMinutes: 30,
         unreadCount: 0,
       } as Parameters<typeof mapFeedDto>[0],
-      [],
+      new Map(),
     );
 
     expect(mapped.fetchStatus).toBeNull();

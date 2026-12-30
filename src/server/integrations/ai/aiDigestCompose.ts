@@ -1,4 +1,4 @@
-import { JSDOM } from 'jsdom';
+import { parseArticleHtml } from '../parseArticleHtml';
 import { createOpenAIClient } from '@/server/integrations/ai/openaiClient';
 import {
   buildFinalOnlySystemPrompt,
@@ -28,8 +28,7 @@ function normalizeWhitespace(value: string): string {
 }
 
 function extractTextFromHtml(html: string): string {
-  const dom = new JSDOM(html);
-  const text = dom.window.document.body?.textContent ?? '';
+  const text = parseArticleHtml(html).body?.textContent ?? '';
   return normalizeWhitespace(text);
 }
 
