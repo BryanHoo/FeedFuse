@@ -29,13 +29,6 @@ export default function OpmlTransferSection({
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-background">
       <div className="flex flex-col gap-4 px-4 py-3.5">
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">OPML 导入与导出</p>
-          <p className="text-xs text-muted-foreground">
-            导入 OPML 以批量恢复订阅与分类，或导出当前订阅备份。
-          </p>
-        </div>
-
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button
             type="button"

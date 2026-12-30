@@ -572,7 +572,7 @@ describe('ArticleList', () => {
     renderWithNotifications();
 
     expect(screen.getByText('Selected Article')).toBeInTheDocument();
-    const retryButton = screen.getByRole('button', { name: '加载更多时出了点小问题，再试一次' });
+    const retryButton = screen.getByRole('button', { name: '加载失败，点击重试' });
     expectLoadMoreFooterCentered(retryButton.parentElement as HTMLElement);
     fireEvent.click(retryButton);
     expect(loadMoreSnapshotMock).toHaveBeenCalledTimes(1);
@@ -591,7 +591,7 @@ describe('ArticleList', () => {
 
     renderWithNotifications();
 
-    const hint = screen.getByText('正在为你加载更多内容...');
+    const hint = screen.getByText('加载中…');
     expectLoadMoreFooterCentered(hint.parentElement as HTMLElement);
   });
 
@@ -608,7 +608,7 @@ describe('ArticleList', () => {
 
     renderWithNotifications();
 
-    const hint = screen.getByText('已经到底了，暂时没有更多内容');
+    const hint = screen.getByText('已到底');
     expectLoadMoreFooterCentered(hint.parentElement as HTMLElement);
   });
 

@@ -57,7 +57,7 @@ export default function AiDigestDialog({
       >
         <DialogHeader>
           <DialogTitle>{isEditMode ? "编辑智能报告源" : "添加智能报告源"}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             按设定的间隔，从所选来源生成报告。
           </DialogDescription>
         </DialogHeader>

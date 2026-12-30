@@ -236,13 +236,7 @@ export default function AISettingsPanel({
           {/* 摘要提示词放在翻译配置前，避免被翻译专属配置区打断。 */}
           <div className="px-4 py-3.5">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <SettingTooltipLabel
-                  label="翻译配置"
-                  description="可选择复用主配置，或单独设置翻译模型、地址和密钥。"
-                  className="text-sm font-medium text-foreground"
-                />
-              </div>
+              <span className="text-sm font-medium text-foreground">翻译配置</span>
               <div className="flex gap-1">
                 <Button
                   type="button"

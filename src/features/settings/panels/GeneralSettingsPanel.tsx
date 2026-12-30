@@ -84,13 +84,7 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
           </div>
 
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <SettingTooltipLabel
-                label="主题"
-                description="选择界面配色方案"
-                className="text-sm font-medium text-foreground"
-              />
-            </div>
+            <span className="text-sm font-medium text-foreground">主题</span>
             <div className="flex gap-1.5">
               {themeOptions.map(({ value, label, icon: Icon }) => (
                 <Button
@@ -115,13 +109,7 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
           </div>
 
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <SettingTooltipLabel
-                label="字体大小"
-                description="调整文章阅读字号"
-                className="text-sm font-medium text-foreground"
-              />
-            </div>
+            <span className="text-sm font-medium text-foreground">字体大小</span>
             <div className="flex gap-1">
               {fontSizeOptions.map(({ value, label }) => (
                 <Button
@@ -144,13 +132,7 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
           </div>
 
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <SettingTooltipLabel
-                label="字体风格"
-                description="选择文章字体样式"
-                className="text-sm font-medium text-foreground"
-              />
-            </div>
+            <span className="text-sm font-medium text-foreground">字体风格</span>
             <div className="flex gap-1">
               {fontFamilyOptions.map(({ value, label }) => (
                 <Button
@@ -173,13 +155,7 @@ export default function GeneralSettingsPanel({ draft, onChange }: GeneralSetting
           </div>
 
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <SettingTooltipLabel
-                label="行高"
-                description="调整文章行间距"
-                className="text-sm font-medium text-foreground"
-              />
-            </div>
+            <span className="text-sm font-medium text-foreground">行高</span>
             <div className="flex gap-1">
               {lineHeightOptions.map(({ value, label }) => (
                 <Button

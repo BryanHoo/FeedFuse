@@ -1,4 +1,3 @@
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -128,17 +127,12 @@ export default function RssSettingsPanel({
           </div>
 
           <div className="px-4 py-3.5">
-            <Label className="mb-2 block">
+            <div className="mb-2 flex items-center justify-between gap-4">
               <SettingTooltipLabel
                 label="全局关键词过滤"
                 description="新文章的标题或摘要包含关键词时，将自动隐藏。"
                 className="text-sm font-medium text-foreground"
               />
-            </Label>
-            <div className="mb-3 flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-foreground">启用关键词过滤</p>
-              </div>
               <Switch
                 id="rss-article-filter-keyword-enabled"
                 aria-label="启用关键词过滤"
@@ -166,17 +160,12 @@ export default function RssSettingsPanel({
           </div>
 
           <div className="px-4 py-3.5">
-            <Label className="mb-2 block">
+            <div className="mb-2 flex items-center justify-between gap-4">
               <SettingTooltipLabel
                 label="AI 过滤提示词"
                 description="对关键词未命中的新文章追加 AI 过滤判断。提示词应描述什么内容应该被过滤。"
                 className="text-sm font-medium text-foreground"
               />
-            </Label>
-            <div className="mb-3 flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-foreground">启用 AI 过滤</p>
-              </div>
               <Switch
                 id="rss-article-filter-ai-enabled"
                 aria-label="启用 AI 过滤"

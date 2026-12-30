@@ -745,7 +745,7 @@ export default function ArticleList({
     if (articleListLoadingMore) {
       return (
         <div className={LOAD_MORE_FOOTER_CLASS_NAME}>
-          <p className={LOAD_MORE_HINT_CLASS_NAME}>正在为你加载更多内容...</p>
+          <p className={LOAD_MORE_HINT_CLASS_NAME}>加载中…</p>
         </div>
       );
     }
@@ -761,7 +761,7 @@ export default function ArticleList({
               "rounded-full border border-border/70 px-3 py-1 transition-colors hover:border-border hover:text-foreground dark:border-white/[0.08] dark:bg-[rgba(255,255,255,0.03)] dark:hover:border-[rgba(94,106,210,0.3)] dark:hover:bg-[rgba(94,106,210,0.1)]",
             )}
           >
-            加载更多时出了点小问题，再试一次
+            加载失败，点击重试
           </button>
         </div>
       );
@@ -770,7 +770,7 @@ export default function ArticleList({
     if (!articleListHasMore) {
       return (
         <div className={LOAD_MORE_FOOTER_CLASS_NAME}>
-          <p className={LOAD_MORE_HINT_CLASS_NAME}>已经到底了，暂时没有更多内容</p>
+          <p className={LOAD_MORE_HINT_CLASS_NAME}>已到底</p>
         </div>
       );
     }
