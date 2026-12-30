@@ -66,7 +66,7 @@ FeedFuse 不替你决定看什么。订阅源由你决定，阅读节奏由你�
 
 ## 快速开始
 
-当前版本为 [`v0.7.0`](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.7.0)。现在可以分别隐藏正文媒体和中栏图片预览。见 [更新日志](./CHANGELOG.md#070---2026-12-23) 和 [升级说明](./docs/deploy.md#7-升级)。
+当前版本为 [`v0.8.0`](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.8.0)。阅读器链接可恢复过滤状态，升级前请为搜索索引迁移安排维护窗口。见 [更新日志](./CHANGELOG.md#080---2026-12-30) 和 [升级说明](./docs/deploy.md#7-升级)。
 
 1. 按 [部署指南](./docs/deploy.md) 启动服务
 2. 使用 `admin` 和 `.env` 里的 `AUTH_INITIAL_PASSWORD` 首次登录

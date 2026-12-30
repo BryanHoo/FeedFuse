@@ -4,7 +4,7 @@
 
 如果你是要本地改代码或调试实现，请改看 [开发指南](./development.md)。
 
-当前版本支持 `linux/amd64` 与 `linux/arm64`。发布页提供 `compose.yaml`、`default.env.example` 和 `feedfuse-deploy-0.7.0.tar.gz`，压缩包内的环境变量示例文件名为 `.env.example`。见 [`v0.7.0` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.7.0)。
+当前版本支持 `linux/amd64` 与 `linux/arm64`。发布页提供 `compose.yaml`、`default.env.example` 和 `feedfuse-deploy-0.8.0.tar.gz`，压缩包内的环境变量示例文件名为 `.env.example`。见 [`v0.8.0` 发布页](https://github.com/BryanHoo/FeedFuse/releases/tag/v0.8.0)。
 
 ## 推荐方式
 
@@ -174,7 +174,7 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 从 `0.6.2` 升级到 `0.7.0` 无需新增数据库迁移或环境变量。原有「无图片模式」设置会沿用到「隐藏正文媒体」，「隐藏中栏图片预览」默认关闭。升级后请刷新已打开的阅读器页面再修改设置。
 
-部署含 [0041 搜索索引](../src/server/infra/db/migrations/0041_article_search_trgm.sql) 的源码版本前，请备份数据库，预留磁盘并安排维护窗口。迁移会安装 `pg_trgm` 并在事务中创建 GIN 索引，建索引期间会阻塞 `articles` 写入。后续写入也需要维护索引，开销取决于正文长度和更新频率，见[读写基准](./invariants.md#性能与代价)。
+从 `0.7.0` 或更早版本升级到 `0.8.0` 前，请备份数据库，预留磁盘并安排维护窗口。Compose 启动时会自动执行 [0041 搜索索引迁移](../src/server/infra/db/migrations/0041_article_search_trgm.sql)。迁移会安装 `pg_trgm` 并在事务中创建 GIN 索引，建索引期间会阻塞 `articles` 写入。后续写入也需要维护索引，开销取决于正文长度和更新频率，见[读写基准](./invariants.md#性能与代价)。
 
 如果缺少扩展包或安装扩展的权限，迁移会跳过索引，搜索仍可用。执行 `SELECT to_regclass('articles_search_trgm_idx')` 可检查结果。返回空值时，即使后来启用扩展，迁移记录也会阻止启动脚本自动重跑。请在维护窗口使用有权限的账号对目标库单独执行上述 SQL 文件并再次检查。
 
@@ -182,10 +182,10 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 如果需要固定版本，把 `compose.yaml` 中两个镜像同时改为同一个已发布版本：
 
-- `ghcr.io/bryanhoo/feedfuse-web:0.7.0`
-- `ghcr.io/bryanhoo/feedfuse-worker:0.7.0`
+- `ghcr.io/bryanhoo/feedfuse-web:0.8.0`
+- `ghcr.io/bryanhoo/feedfuse-worker:0.8.0`
 
-默认的 `latest` 通道会跟随正式版本更新。固定版本时两个镜像都使用 `0.7.0` 标签。回退镜像时，已应用的迁移仍保留在数据库中，请同时评估是否需要恢复数据库备份。
+默认的 `latest` 通道会跟随正式版本更新。固定版本时两个镜像都使用 `0.8.0` 标签。回退镜像时，已应用的迁移仍保留在数据库中，请同时评估是否需要恢复数据库备份。
 
 完成配置修改后，拉取镜像并重建服务：
 

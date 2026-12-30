@@ -6,6 +6,26 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-30
+
+阅读器链接现在会保留是否显示已过滤文章的设置。本版还优化了文章加载和搜索，升级前请为搜索索引迁移安排维护窗口。
+
+### 变更
+
+- 打开分享链接或使用浏览器前进、后退时，阅读器会恢复对应订阅源的过滤状态。
+- 精简文章列表和设置中心的提示，减少列表加载时传输的数据和重复解析正文的开销。
+- 为文章搜索增加 PostgreSQL `pg_trgm` 索引。缺少扩展包或安装权限时会跳过索引，搜索仍可用。
+
+### 修复
+
+- 保留文章时间的微秒精度，修复分页边界和切换缓存视图时的过滤问题。
+- 修正 Fever 订阅源批量标为已读时的状态处理，以及摘要和翻译请求的状态跟踪。
+
+### 升级说明
+
+- **升级前请备份数据库并预留磁盘空间。** 迁移 `0041` 创建索引期间会阻塞 `articles` 表写入。请在维护窗口同时升级 Web 和 Worker。索引检查与补建方法见[部署指南](https://github.com/BryanHoo/FeedFuse/blob/v0.8.0/docs/deploy.md#7-升级)。
+- 自建客户端调用 `POST /api/articles/mark-all-read` 时，全局已读请发送 `{}`，单源已读请发送如 `{"feedId":"123"}` 的 JSON。空请求体、无效 JSON 或未知字段会返回 400。
+
 ## [0.7.0] - 2026-12-23
 
 现在可以在 `设置中心 → 通用` 中分别控制正文媒体和中栏缩略图的加载。
@@ -373,7 +393,8 @@
 - 修复图片代理、全文抓取、AI 任务状态、OPML 图标回填、阅读器选中态与多处可访问性和构建问题。
 - 增强 RSS 拉取异常提示、错误映射与配置校验，降低边界场景下的失败率。
 
-[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/BryanHoo/FeedFuse/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/BryanHoo/FeedFuse/compare/v0.6.0...v0.6.1
