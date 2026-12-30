@@ -26,6 +26,16 @@ describe('ai-translate stream route', () => {
     listTranslationEventsAfterMock.mockReset();
   });
 
+  it('closes an exhausted replay after partial failure', async () => {
+    getTranslationSessionByArticleIdMock.mockResolvedValue({ id: '1', userId: '1', status: 'partial_failed' });
+    listTranslationEventsAfterMock.mockResolvedValue([]);
+    const { GET } = await import('@/app/api/articles/[id]/ai-translate/stream/route');
+    const response = await GET(new Request('http://localhost/stream', {
+      headers: { 'last-event-id': '9' },
+    }), { params: Promise.resolve({ id: articleId }) });
+    expect(await response.text()).toBe('');
+  });
+
   it('SSE stream replays events after Last-Event-ID', async () => {
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-1',

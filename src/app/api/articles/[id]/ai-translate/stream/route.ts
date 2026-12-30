@@ -57,7 +57,7 @@ export async function GET(
       afterEventId: initialAfterEventId,
       initialEvents,
       pollIntervalMs: 1000,
-      sessionFinished: translationSession.status === 'succeeded' || translationSession.status === 'failed',
+      sessionFinished: translationSession.status !== 'running',
       listEvents: (afterEventId) => listTranslationEventsAfter(pool, {
         sessionId: translationSession.id,
         userId: translationSession.userId,

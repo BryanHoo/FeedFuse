@@ -52,93 +52,31 @@ function isPendingSession(session: ArticleAiSummarySessionSnapshotDto | null): b
   return session?.status === 'queued' || session?.status === 'running';
 }
 
-type LocalArticleState = {
-  loading: boolean;
-  missingApiKey: boolean;
-  waitingFulltext: boolean;
-  session: ArticleAiSummarySessionSnapshotDto | null;
-};
+type SummaryPhase = 'idle' | 'requesting' | 'missingConfig' | 'waitingFulltext';
+type SummarySessions = Record<string, ArticleAiSummarySessionSnapshotDto | null>;
 
-type LocalStateByArticleId = Record<string, LocalArticleState>;
-
-function createLocalArticleState(
-  initialSession: ArticleAiSummarySessionSnapshotDto | null,
-): LocalArticleState {
-  return {
-    loading: isPendingSession(initialSession),
-    missingApiKey: false,
-    waitingFulltext: false,
-    session: initialSession,
-  };
-}
-
-function getCurrentArticleState(
-  current: LocalStateByArticleId,
-  articleId: string,
-  initialSession: ArticleAiSummarySessionSnapshotDto | null,
-): LocalArticleState {
-  return current[articleId] ?? createLocalArticleState(initialSession);
-}
-
-function withCurrentArticleState(
-  current: LocalStateByArticleId,
-  input: {
-    articleId: string;
-    initialSession: ArticleAiSummarySessionSnapshotDto | null;
-    update: (currentArticleState: LocalArticleState) => LocalArticleState;
-  },
-): LocalStateByArticleId {
-  const currentArticleState = getCurrentArticleState(
-    current,
-    input.articleId,
-    input.initialSession,
-  );
-
-  return {
-    ...current,
-    [input.articleId]: input.update(currentArticleState),
-  };
-}
-
-function withCurrentArticleSession(
-  current: LocalStateByArticleId,
-  input: {
-    articleId: string;
-    initialSession: ArticleAiSummarySessionSnapshotDto | null;
-    update: (
-      currentArticleState: LocalArticleState,
-      baseSession: ArticleAiSummarySessionSnapshotDto,
-    ) => LocalArticleState;
-  },
-): LocalStateByArticleId {
-  const currentArticleState = getCurrentArticleState(
-    current,
-    input.articleId,
-    input.initialSession,
-  );
-  const baseSession = currentArticleState.session ?? input.initialSession;
-  if (!baseSession) {
-    return current;
-  }
-
-  return {
-    ...current,
-    [input.articleId]: input.update(currentArticleState, baseSession),
-  };
+// 渲染和事件归并必须选择同一份快照，避免新会话的增量拼到旧草稿上。
+function latestSession(
+  local: ArticleAiSummarySessionSnapshotDto | null,
+  initial: ArticleAiSummarySessionSnapshotDto | null,
+) {
+  return !local || getUpdatedAtMs(initial) > getUpdatedAtMs(local) ? initial : local;
 }
 
 export function useStreamingAiSummary(
   input: UseStreamingAiSummaryInput,
 ): UseStreamingAiSummaryResult {
   const api = useMemo(() => input.api ?? defaultApi, [input.api]);
-  const [localStates, setLocalStates] = useState<LocalStateByArticleId>(() => {
-    const initialSession = input.initialSession ?? null;
-    return input.articleId
-      ? {
-          [input.articleId]: createLocalArticleState(initialSession),
-        }
-      : {};
-  });
+  // 只缓存可恢复的服务端会话。入队中的请求和提示属于当前阅读，切回时不能恢复。
+  const [sessions, setSessions] = useState<SummarySessions>(() =>
+    input.articleId ? { [input.articleId]: input.initialSession ?? null } : {},
+  );
+  const [phase, setPhase] = useState<SummaryPhase>('idle');
+  const [stateArticleId, setStateArticleId] = useState(input.articleId);
+  if (stateArticleId !== input.articleId) {
+    setStateArticleId(input.articleId);
+    setPhase('idle');
+  }
 
   const articleIdRef = useRef<string | null>(input.articleId);
   const onCompletedRef = useRef(input.onCompleted);
@@ -187,31 +125,18 @@ export function useStreamingAiSummary(
     });
   }, []);
 
-  const currentLocalState = useMemo(() => {
-    if (!input.articleId) return null;
-    return localStates[input.articleId] ?? null;
-  }, [input.articleId, localStates]);
+  const session = latestSession(input.articleId ? sessions[input.articleId] : null, input.initialSession ?? null);
 
-  const session = useMemo(() => {
-    const baseSession = input.initialSession ?? null;
-    const localSession = currentLocalState?.session ?? null;
-
-    if (!localSession) return baseSession;
-    if (!baseSession) return localSession;
-    return getUpdatedAtMs(baseSession) > getUpdatedAtMs(localSession) ? baseSession : localSession;
-  }, [currentLocalState?.session, input.initialSession]);
-
-  const loading = useMemo(() => {
-    return Boolean((currentLocalState?.loading ?? false) || isPendingSession(session));
-  }, [currentLocalState?.loading, session]);
-
-  const missingApiKey = useMemo(() => {
-    return currentLocalState?.missingApiKey ?? false;
-  }, [currentLocalState?.missingApiKey]);
-
-  const waitingFulltext = useMemo(() => {
-    return currentLocalState?.waitingFulltext ?? false;
-  }, [currentLocalState?.waitingFulltext]);
+  const updateSession = useCallback((
+    articleId: string,
+    update: (session: ArticleAiSummarySessionSnapshotDto) => ArticleAiSummarySessionSnapshotDto,
+  ) => {
+    const initial = initialSessionRef.current;
+    setSessions((current) => {
+      const previous = latestSession(current[articleId], initial);
+      return previous ? { ...current, [articleId]: update(previous) } : current;
+    });
+  }, []);
 
   const clearStreamTimeout = useCallback(() => {
     if (!streamTimeoutRef.current) return;
@@ -237,41 +162,23 @@ export function useStreamingAiSummary(
       streamTimeoutRef.current = setTimeout(() => {
         if (!isCurrentRequest(articleId, token)) return;
 
-        setLocalStates((current) =>
-          withCurrentArticleState(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState) => {
-              const baseSession = currentArticleState.session ?? initialSessionRef.current;
-              if (!baseSession) {
-                return {
-                  ...currentArticleState,
-                  loading: false,
-                };
-              }
-
-              const now = new Date().toISOString();
-              return {
-                ...currentArticleState,
-                loading: false,
-                session: {
-                  ...baseSession,
-                  status: 'failed',
-                  errorCode: 'ai_timeout',
-                  errorMessage: '处理超时，请稍后重试',
-                  finishedAt: baseSession.finishedAt ?? now,
-                  updatedAt: now,
-                },
-              };
-            },
-          }),
-        );
+        updateSession(articleId, (baseSession) => {
+          const now = new Date().toISOString();
+          return {
+            ...baseSession,
+            status: 'failed',
+            errorCode: 'ai_timeout',
+            errorMessage: '处理超时，请稍后重试',
+            finishedAt: baseSession.finishedAt ?? now,
+            updatedAt: now,
+          };
+        });
 
         failSummaryOperation('处理超时，请稍后重试');
         closeStream();
       }, SUMMARY_STREAM_TIMEOUT_MS);
     },
-    [clearStreamTimeout, closeStream, failSummaryOperation, isCurrentRequest],
+    [clearStreamTimeout, closeStream, failSummaryOperation, isCurrentRequest, updateSession],
   );
 
   const connectStream = useCallback(
@@ -303,22 +210,12 @@ export function useStreamingAiSummary(
         const deltaText = typeof payload.deltaText === 'string' ? payload.deltaText : '';
         if (!deltaText) return;
 
-        setLocalStates((current) =>
-          withCurrentArticleSession(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState, baseSession) => ({
-              ...currentArticleState,
-              loading: true,
-              session: {
-                ...baseSession,
-                status: baseSession.status === 'queued' ? 'running' : baseSession.status,
-                draftText: `${baseSession.draftText}${deltaText}`,
-                updatedAt: new Date().toISOString(),
-              },
-            }),
-          }),
-        );
+        updateSession(articleId, (baseSession) => ({
+          ...baseSession,
+          status: baseSession.status === 'queued' ? 'running' : baseSession.status,
+          draftText: `${baseSession.draftText}${deltaText}`,
+          updatedAt: new Date().toISOString(),
+        }));
       };
 
       const onSummarySnapshot: EventListener = (event) => {
@@ -328,54 +225,33 @@ export function useStreamingAiSummary(
         if (typeof payload.draftText !== 'string') return;
         const draftText = payload.draftText;
 
-        setLocalStates((current) =>
-          withCurrentArticleSession(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState, baseSession) => ({
-              ...currentArticleState,
-              loading: true,
-              session: {
-                ...baseSession,
-                draftText,
-                updatedAt: new Date().toISOString(),
-              },
-            }),
-          }),
-        );
+        updateSession(articleId, (baseSession) => ({
+          ...baseSession,
+          draftText,
+          updatedAt: new Date().toISOString(),
+        }));
       };
 
       const onSessionCompleted: EventListener = (event) => {
         if (!acceptEvent(event)) return;
         const payload = parseEventPayload(event);
 
-        setLocalStates((current) =>
-          withCurrentArticleSession(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState, baseSession) => {
-              const finalText =
-                typeof payload.finalText === 'string' && payload.finalText.trim()
-                  ? payload.finalText
-                  : baseSession.draftText;
-
-              return {
-                ...currentArticleState,
-                loading: false,
-                session: {
-                  ...baseSession,
-                  status: 'succeeded',
-                  draftText: finalText,
-                  finalText,
-                  errorCode: null,
-                  errorMessage: null,
-                  finishedAt: baseSession.finishedAt ?? new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-              };
-            },
-          }),
-        );
+        updateSession(articleId, (baseSession) => {
+          const finalText =
+            typeof payload.finalText === 'string' && payload.finalText.trim()
+              ? payload.finalText
+              : baseSession.draftText;
+          return {
+            ...baseSession,
+            status: 'succeeded',
+            draftText: finalText,
+            finalText,
+            errorCode: null,
+            errorMessage: null,
+            finishedAt: baseSession.finishedAt ?? new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+        });
         resolveSummaryOperation();
         closeStream();
         void Promise.resolve(onCompletedRef.current?.(articleId)).catch((err) => {
@@ -387,31 +263,21 @@ export function useStreamingAiSummary(
         if (!acceptEvent(event)) return;
         const payload = parseEventPayload(event);
 
-        setLocalStates((current) =>
-          withCurrentArticleSession(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState, baseSession) => ({
-              ...currentArticleState,
-              loading: false,
-              session: {
-                ...baseSession,
-                status: 'failed',
-                draftText:
-                  typeof payload.draftText === 'string' ? payload.draftText : baseSession.draftText,
-                errorCode: typeof payload.errorCode === 'string' ? payload.errorCode : null,
-                errorMessage: typeof payload.errorMessage === 'string' ? payload.errorMessage : null,
-                // Keep the upstream raw error so the UI can surface the original failure.
-                rawErrorMessage:
-                  typeof payload.rawErrorMessage === 'string'
-                    ? payload.rawErrorMessage
-                    : baseSession.rawErrorMessage ?? null,
-                finishedAt: baseSession.finishedAt ?? new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            }),
-          }),
-        );
+        updateSession(articleId, (baseSession) => ({
+          ...baseSession,
+          status: 'failed',
+          draftText:
+            typeof payload.draftText === 'string' ? payload.draftText : baseSession.draftText,
+          errorCode: typeof payload.errorCode === 'string' ? payload.errorCode : null,
+          errorMessage: typeof payload.errorMessage === 'string' ? payload.errorMessage : null,
+          // Keep the upstream raw error so the UI can surface the original failure.
+          rawErrorMessage:
+            typeof payload.rawErrorMessage === 'string'
+              ? payload.rawErrorMessage
+              : baseSession.rawErrorMessage ?? null,
+          finishedAt: baseSession.finishedAt ?? new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }));
         failSummaryOperation(
           typeof payload.errorMessage === 'string'
             ? payload.errorMessage
@@ -432,7 +298,7 @@ export function useStreamingAiSummary(
         stream.removeEventListener('session.failed', onSessionFailed);
       };
     },
-    [api, armStreamTimeout, closeStream, failSummaryOperation, isCurrentRequest, resolveSummaryOperation],
+    [api, armStreamTimeout, closeStream, failSummaryOperation, isCurrentRequest, resolveSummaryOperation, updateSession],
   );
 
   const loadSnapshot = useCallback(
@@ -440,17 +306,8 @@ export function useStreamingAiSummary(
       const snapshot = await api.getArticleAiSummarySnapshot(articleId);
       if (!isCurrentRequest(articleId, token)) return null;
 
-      setLocalStates((current) =>
-        withCurrentArticleState(current, {
-          articleId,
-          initialSession: initialSessionRef.current,
-          update: (currentArticleState) => ({
-            ...currentArticleState,
-            session: snapshot.session,
-            loading: isPendingSession(snapshot.session),
-          }),
-        }),
-      );
+      setSessions((current) => ({ ...current, [articleId]: snapshot.session }));
+      setPhase('idle');
 
       if (isPendingSession(snapshot.session)) {
         connectStream(articleId, token);
@@ -463,16 +320,13 @@ export function useStreamingAiSummary(
     [api, closeStream, connectStream, isCurrentRequest],
   );
 
-  const lastArticleIdRef = useRef<string | null>(input.articleId);
-
   useEffect(() => {
-    const currentArticleId = input.articleId;
-    if (lastArticleIdRef.current === currentArticleId) return;
-
-    lastArticleIdRef.current = currentArticleId;
-    requestTokenRef.current += 1;
-    operationTrackingKeyRef.current = null;
-    closeStream();
+    return () => {
+      // 切换文章或卸载后，晚到的入队和快照响应都不能重新启动跟踪。
+      requestTokenRef.current += 1;
+      operationTrackingKeyRef.current = null;
+      closeStream();
+    };
   }, [closeStream, input.articleId]);
 
   useEffect(() => {
@@ -484,12 +338,6 @@ export function useStreamingAiSummary(
     connectStream(input.articleId, token);
   }, [connectStream, input.articleId, session]);
 
-  useEffect(() => {
-    return () => {
-      closeStream();
-    };
-  }, [closeStream]);
-
   const requestSummary = useCallback(
     async (options?: { force?: boolean }) => {
       const articleId = input.articleId;
@@ -500,19 +348,8 @@ export function useStreamingAiSummary(
       const force = Boolean(options?.force);
 
       closeStream();
-      setLocalStates((current) =>
-        withCurrentArticleState(current, {
-          articleId,
-          initialSession: initialSessionRef.current,
-          update: (currentArticleState) => ({
-            ...currentArticleState,
-            loading: true,
-            missingApiKey: false,
-            waitingFulltext: false,
-            session: currentArticleState.session ?? initialSessionRef.current,
-          }),
-        }),
-      );
+      operationTrackingKeyRef.current = null;
+      setPhase('requesting');
 
       try {
         const enqueueResult = force
@@ -524,46 +361,17 @@ export function useStreamingAiSummary(
           enqueueResult.reason === 'missing_api_key' ||
           enqueueResult.reason === 'missing_ai_config'
         ) {
-          setLocalStates((current) =>
-            withCurrentArticleState(current, {
-              articleId,
-              initialSession: initialSessionRef.current,
-              update: (currentArticleState) => ({
-                ...currentArticleState,
-                loading: false,
-                missingApiKey: true,
-              }),
-            }),
-          );
+          setPhase('missingConfig');
           return;
         }
 
         if (enqueueResult.reason === 'fulltext_pending') {
-          setLocalStates((current) =>
-            withCurrentArticleState(current, {
-              articleId,
-              initialSession: initialSessionRef.current,
-              update: (currentArticleState) => ({
-                ...currentArticleState,
-                loading: false,
-                waitingFulltext: true,
-              }),
-            }),
-          );
+          setPhase('waitingFulltext');
           return;
         }
 
         if (enqueueResult.reason === 'already_summarized') {
-          setLocalStates((current) =>
-            withCurrentArticleState(current, {
-              articleId,
-              initialSession: initialSessionRef.current,
-              update: (currentArticleState) => ({
-                ...currentArticleState,
-                loading: false,
-              }),
-            }),
-          );
+          setPhase('idle');
           closeStream();
           return;
         }
@@ -582,29 +390,12 @@ export function useStreamingAiSummary(
           return;
         }
 
-        setLocalStates((current) =>
-          withCurrentArticleState(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState) => ({
-              ...currentArticleState,
-              loading: false,
-            }),
-          }),
-        );
+        setPhase('idle');
       } catch (err) {
         console.error(err);
         if (!isCurrentRequest(articleId, token)) return;
-        setLocalStates((current) =>
-          withCurrentArticleState(current, {
-            articleId,
-            initialSession: initialSessionRef.current,
-            update: (currentArticleState) => ({
-              ...currentArticleState,
-              loading: false,
-            }),
-          }),
-        );
+        setPhase('idle');
+        failSummaryOperation(err);
       }
     },
     [
@@ -620,26 +411,13 @@ export function useStreamingAiSummary(
   );
 
   const clearTransientState = useCallback(() => {
-    const articleId = input.articleId;
-    if (!articleId) return;
-
-    setLocalStates((current) =>
-      withCurrentArticleState(current, {
-        articleId,
-        initialSession: initialSessionRef.current,
-        update: (currentArticleState) => ({
-          ...currentArticleState,
-          missingApiKey: false,
-          waitingFulltext: false,
-        }),
-      }),
-    );
-  }, [input.articleId]);
+    setPhase((current) => current === 'requesting' ? current : 'idle');
+  }, []);
 
   return {
-    loading,
-    missingApiKey,
-    waitingFulltext,
+    loading: phase === 'requesting' || isPendingSession(session),
+    missingApiKey: phase === 'missingConfig',
+    waitingFulltext: phase === 'waitingFulltext',
     session,
     requestSummary,
     clearTransientState,

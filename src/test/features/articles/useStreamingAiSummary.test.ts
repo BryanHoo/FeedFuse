@@ -67,6 +67,66 @@ describe('useStreamingAiSummary', () => {
     failDeferredOperationMock.mockReset();
   });
 
+  it('does not open a stream when the snapshot arrives after unmount', async () => {
+    const api: StreamingAiSummaryApi = {
+      enqueueArticleAiSummary: vi.fn().mockResolvedValue({ enqueued: true }),
+      getArticleAiSummarySnapshot: vi.fn().mockResolvedValue({
+        session: { status: 'running' }, segments: [],
+      }),
+      createArticleAiSummaryEventSource: vi.fn(() => new FakeEventSource() as unknown as EventSource),
+    };
+    const { result, unmount } = renderHook(() => useStreamingAiSummary({ articleId: '1', api }));
+    await act(async () => {
+      const pending = result.current.requestSummary();
+      await Promise.resolve();
+      unmount();
+      await pending;
+    });
+    expect(api.createArticleAiSummaryEventSource).not.toHaveBeenCalled();
+  });
+
+  it('drops a pending request when returning to the article before enqueue finishes', async () => {
+    const api: StreamingAiSummaryApi = {
+      enqueueArticleAiSummary: vi.fn().mockResolvedValue({ enqueued: true }),
+      getArticleAiSummarySnapshot: vi.fn(),
+      createArticleAiSummaryEventSource: vi.fn(),
+    };
+    const { result, rerender } = renderHook(
+      (articleId: string) => useStreamingAiSummary({ articleId, api }),
+      { initialProps: '1' },
+    );
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.requestSummary(); });
+    expect(result.current.loading).toBe(true);
+    rerender('2');
+    rerender('1');
+    await act(async () => { await pending; });
+    expect(result.current.loading).toBe(false);
+    expect(api.getArticleAiSummarySnapshot).not.toHaveBeenCalled();
+  });
+
+  it('appends deltas to the newer snapshot already visible in the reader', () => {
+    const stream = new FakeEventSource();
+    const api: StreamingAiSummaryApi = {
+      enqueueArticleAiSummary: vi.fn(),
+      getArticleAiSummarySnapshot: vi.fn(),
+      createArticleAiSummaryEventSource: () => stream as unknown as EventSource,
+    };
+    const { result, rerender } = renderHook(
+      ({ draftText, updatedAt }) => useStreamingAiSummary({
+        articleId: '1', api,
+        initialSession: {
+          id: 's1', status: 'running', draftText, updatedAt, startedAt: '2026-01-01T00:00:00Z',
+          finalText: null, errorCode: null, errorMessage: null, finishedAt: null,
+        },
+      }),
+      { initialProps: { draftText: '甲', updatedAt: '2026-01-01T00:00:01Z' } },
+    );
+    rerender({ draftText: '甲乙', updatedAt: '2026-01-01T00:00:02Z' });
+    act(() => stream.emit('summary.delta', { deltaText: '丙' }));
+    expect(result.current.session?.draftText).toBe('甲乙丙');
+  });
+
   it('loads summary snapshot and applies SSE delta events', async () => {
     const fakeEventSource = new FakeEventSource();
     const onCompleted = vi.fn();

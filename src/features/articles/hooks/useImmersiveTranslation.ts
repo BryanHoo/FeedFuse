@@ -9,6 +9,7 @@ import {
   type TranslationSegmentStatus,
   type TranslationSessionStatus,
 } from '@/lib/api/apiClient';
+import { pollWithBackoff } from '@/lib/api/polling';
 import { parseEventPayload } from '@/lib/utils';
 import {
   beginDeferredOperation,
@@ -57,7 +58,7 @@ const defaultApi: ImmersiveTranslationApi = {
   retryArticleAiTranslateSegment,
   createArticleAiTranslateEventSource,
 };
-const TRANSLATION_STREAM_TIMEOUT_MS = 60_000;
+const TRANSLATION_TIMEOUT_MS = 60_000;
 
 function buildTranslationTerminalReason(input: {
   status: TranslationSessionStatus;
@@ -147,10 +148,8 @@ export function useImmersiveTranslation(
 ): UseImmersiveTranslationResult {
   const api = useMemo(() => input.api ?? defaultApi, [input.api]);
   const [viewing, setViewingState] = useState(false);
-  const [loading, setLoadingState] = useState(false);
-  const [missingApiKey, setMissingApiKeyState] = useState(false);
-  const [waitingFulltext, setWaitingFulltextState] = useState(false);
-  const [timedOut, setTimedOutState] = useState(false);
+  // 查看译文与请求进度相互独立，缺配置、等待全文和超时不能同时出现。
+  const [phase, setPhase] = useState<'idle' | 'loading' | 'missingConfig' | 'waitingFulltext' | 'timedOut'>('idle');
   const [session, setSessionState] = useState<ArticleAiTranslateSessionSnapshotDto | null>(null);
   const [segments, setSegmentsState] = useState<ArticleAiTranslateSegmentSnapshotDto[]>([]);
 
@@ -161,22 +160,16 @@ export function useImmersiveTranslation(
   const streamCleanupRef = useRef<(() => void) | null>(null);
   const streamTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const translationTrackingKeyRef = useRef<string | null>(null);
-  const retryTrackingRef = useRef<{ trackingKey: string; segmentIndex: number } | null>(null);
+  const retryControllerRef = useRef<AbortController | null>(null);
 
-  const ensureStateForArticle = useCallback(
-    (articleId: string | null) => {
-      if (stateArticleId === articleId) return;
-      setStateArticleId(articleId);
-      setViewingState(false);
-      setLoadingState(false);
-      setMissingApiKeyState(false);
-      setWaitingFulltextState(false);
-      setTimedOutState(false);
-      setSessionState(null);
-      setSegmentsState([]);
-    },
-    [stateArticleId],
-  );
+  // 切走时立即丢弃当前文章的临时状态，避免切回时恢复已取消的加载提示。
+  if (stateArticleId !== input.articleId) {
+    setStateArticleId(input.articleId);
+    setViewingState(false);
+    setPhase('idle');
+    setSessionState(null);
+    setSegmentsState([]);
+  }
 
   const clearStreamTimeout = useCallback(() => {
     if (!streamTimeoutRef.current) return;
@@ -184,7 +177,9 @@ export function useImmersiveTranslation(
     streamTimeoutRef.current = null;
   }, []);
 
-  const closeStream = useCallback(() => {
+  const stopTracking = useCallback(() => {
+    retryControllerRef.current?.abort();
+    retryControllerRef.current = null;
     clearStreamTimeout();
     streamCleanupRef.current?.();
     streamCleanupRef.current = null;
@@ -225,52 +220,21 @@ export function useImmersiveTranslation(
     });
   }, []);
 
-  const beginRetryOperation = useCallback((trackingKey: string, segmentIndex: number) => {
-    retryTrackingRef.current = { trackingKey, segmentIndex };
-    beginDeferredOperation({
-      actionKey: 'article.aiTranslate.retrySegment',
-      trackingKey,
-    });
-  }, []);
-
-  const resolveRetryOperation = useCallback(() => {
-    const currentRetry = retryTrackingRef.current;
-    if (!currentRetry) return;
-    retryTrackingRef.current = null;
-    resolveDeferredOperation({
-      actionKey: 'article.aiTranslate.retrySegment',
-      trackingKey: currentRetry.trackingKey,
-    });
-  }, []);
-
-  const failRetryOperation = useCallback((err?: unknown) => {
-    const currentRetry = retryTrackingRef.current;
-    if (!currentRetry) return;
-    retryTrackingRef.current = null;
-    failDeferredOperation({
-      actionKey: 'article.aiTranslate.retrySegment',
-      trackingKey: currentRetry.trackingKey,
-      err,
-    });
-  }, []);
-
   const armStreamTimeout = useCallback((articleId: string, token: number) => {
     clearStreamTimeout();
     streamTimeoutRef.current = setTimeout(() => {
       if (!isCurrentRequest(articleId, token)) return;
-      setTimedOutState(true);
-      setLoadingState(false);
+      setPhase('timedOut');
       failTranslationOperation('处理超时，请稍后重试');
-      failRetryOperation('处理超时，请稍后重试');
-      closeStream();
-    }, TRANSLATION_STREAM_TIMEOUT_MS);
-  }, [clearStreamTimeout, closeStream, failRetryOperation, failTranslationOperation, isCurrentRequest]);
+      stopTracking();
+    }, TRANSLATION_TIMEOUT_MS);
+  }, [clearStreamTimeout, stopTracking, failTranslationOperation, isCurrentRequest]);
 
   const connectStream = useCallback(
-    (articleId: string, token: number) => {
+    (articleId: string, token: number, active: ArticleAiTranslateSessionSnapshotDto) => {
       if (!isCurrentRequest(articleId, token)) return;
 
-      closeStream();
+      stopTracking();
       const stream = api.createArticleAiTranslateEventSource(articleId);
       eventSourceRef.current = stream;
       armStreamTimeout(articleId, token);
@@ -307,10 +271,6 @@ export function useImmersiveTranslation(
             updatedAt: typeof payload.updatedAt === 'string' ? payload.updatedAt : undefined,
           }),
         );
-
-        if (retryTrackingRef.current?.segmentIndex === segmentIndex) {
-          resolveRetryOperation();
-        }
       };
 
       const onSegmentFailed: EventListener = (event) => {
@@ -329,32 +289,26 @@ export function useImmersiveTranslation(
             updatedAt: typeof payload.updatedAt === 'string' ? payload.updatedAt : undefined,
           }),
         );
-
-        if (retryTrackingRef.current?.segmentIndex === segmentIndex) {
-          failRetryOperation(
-            typeof payload.errorMessage === 'string' ? payload.errorMessage : '请稍后重试',
-          );
-        }
       };
 
       const onSessionCompleted: EventListener = (event) => {
         if (!isCurrentRequest(articleId, token)) return;
         const payload = parseEventPayload(event);
-        const nextStatus = parseSessionStatus(payload.status, session?.status ?? 'succeeded');
+        const nextStatus = parseSessionStatus(payload.status, 'succeeded');
         const reason = buildTranslationTerminalReason({
           status: nextStatus,
           failedSegments:
             typeof payload.failedSegments === 'number'
               ? payload.failedSegments
-              : session?.failedSegments,
+              : active.failedSegments,
           errorMessage:
-            typeof payload.errorMessage === 'string' ? payload.errorMessage : session?.rawErrorMessage,
+            typeof payload.errorMessage === 'string' ? payload.errorMessage : active.rawErrorMessage,
         });
         setSessionState((current) => {
           if (!current) return current;
           return {
             ...current,
-            status: parseSessionStatus(payload.status, current.status),
+            status: nextStatus,
             translatedSegments:
               typeof payload.translatedSegments === 'number'
                 ? payload.translatedSegments
@@ -366,15 +320,13 @@ export function useImmersiveTranslation(
             updatedAt: new Date().toISOString(),
           };
         });
-        setLoadingState(false);
+        setPhase('idle');
         if (nextStatus === 'succeeded') {
           resolveTranslationOperation();
-          resolveRetryOperation();
         } else {
           failTranslationOperation(reason);
-          failRetryOperation(reason);
         }
-        closeStream();
+        stopTracking();
       };
 
       const onSessionFailed: EventListener = (event) => {
@@ -383,13 +335,12 @@ export function useImmersiveTranslation(
         const reason = buildTranslationTerminalReason({
           status: 'failed',
           errorMessage:
-            typeof payload.errorMessage === 'string' ? payload.errorMessage : session?.rawErrorMessage,
+            typeof payload.errorMessage === 'string' ? payload.errorMessage : active.rawErrorMessage,
         });
         setSessionState((current) => (current ? { ...current, status: 'failed' } : current));
-        setLoadingState(false);
+        setPhase('idle');
         failTranslationOperation(reason);
-        failRetryOperation(reason);
-        closeStream();
+        stopTracking();
       };
 
       stream.addEventListener('segment.running', onSegmentRunning);
@@ -409,21 +360,15 @@ export function useImmersiveTranslation(
     [
       api,
       armStreamTimeout,
-      closeStream,
-      failRetryOperation,
+      stopTracking,
       failTranslationOperation,
       isCurrentRequest,
-      resolveRetryOperation,
       resolveTranslationOperation,
-      session?.failedSegments,
-      session?.rawErrorMessage,
-      session?.status,
     ],
   );
 
   const loadSnapshot = useCallback(
     async (articleId: string, token: number) => {
-      ensureStateForArticle(articleId);
       const snapshot = await api.getArticleAiTranslateSnapshot(articleId);
       if (!isCurrentRequest(articleId, token)) return null;
 
@@ -431,32 +376,27 @@ export function useImmersiveTranslation(
       setSegmentsState(toSortedSegments(snapshot.segments));
 
       if (snapshot.session?.status === 'running') {
-        setTimedOutState(false);
-        setLoadingState(true);
-        connectStream(articleId, token);
+        setPhase('loading');
+        connectStream(articleId, token, snapshot.session);
       } else {
-        setLoadingState(false);
-        closeStream();
+        setPhase('idle');
+        stopTracking();
       }
 
       return snapshot;
     },
-    [api, closeStream, connectStream, ensureStateForArticle, isCurrentRequest],
+    [api, stopTracking, connectStream, isCurrentRequest],
   );
 
   useEffect(() => {
     articleIdRef.current = input.articleId;
-    requestTokenRef.current += 1;
-    translationTrackingKeyRef.current = null;
-    retryTrackingRef.current = null;
-    closeStream();
-  }, [input.articleId, closeStream]);
-
-  useEffect(() => {
     return () => {
-      closeStream();
+      // 切换文章或卸载后，晚到的入队和快照响应都不能重新启动跟踪。
+      requestTokenRef.current += 1;
+      translationTrackingKeyRef.current = null;
+      stopTracking();
     };
-  }, [closeStream]);
+  }, [input.articleId, stopTracking]);
 
   const requestTranslation = useCallback(async (options?: { force?: boolean; autoView?: boolean }) => {
     const articleId = input.articleId;
@@ -467,11 +407,9 @@ export function useImmersiveTranslation(
     const force = Boolean(options?.force);
     const autoView = options?.autoView ?? true;
 
-    ensureStateForArticle(articleId);
-    setMissingApiKeyState(false);
-    setWaitingFulltextState(false);
-    setTimedOutState(false);
-    setLoadingState(true);
+    stopTracking();
+    translationTrackingKeyRef.current = null;
+    setPhase('loading');
 
     try {
       const enqueueResult = await api.enqueueArticleAiTranslate(articleId, { force });
@@ -481,36 +419,29 @@ export function useImmersiveTranslation(
         enqueueResult.reason === 'missing_api_key' ||
         enqueueResult.reason === 'missing_ai_config'
       ) {
-        setLoadingState(false);
-        setMissingApiKeyState(true);
+        setPhase('missingConfig');
         return;
       }
 
       if (enqueueResult.reason === 'fulltext_pending') {
-        setLoadingState(false);
-        setWaitingFulltextState(true);
+        setPhase('waitingFulltext');
         return;
       }
 
-      if (enqueueResult.reason === 'body_translate_disabled') {
-        setLoadingState(false);
-        return;
-      }
-
-      if (enqueueResult.reason === 'source_is_simplified_chinese') {
-        setLoadingState(false);
+      if (enqueueResult.reason === 'body_translate_disabled' || enqueueResult.reason === 'source_is_simplified_chinese') {
+        setPhase('idle');
         return;
       }
 
       if (enqueueResult.reason === 'already_translated') {
-        setLoadingState(false);
+        setPhase('idle');
         if (autoView) {
           setViewingState(true);
         }
         return;
       }
 
-      beginTranslationOperation(articleId);
+      beginTranslationOperation(enqueueResult.jobId ?? articleId);
       const snapshot = await loadSnapshot(articleId, token);
       if (!isCurrentRequest(articleId, token)) return;
       if (snapshot?.session?.status === 'succeeded') {
@@ -533,12 +464,13 @@ export function useImmersiveTranslation(
     } catch (err) {
       console.error(err);
       if (!isCurrentRequest(articleId, token)) return;
-      setLoadingState(false);
+      setPhase('idle');
+      failTranslationOperation(err);
     }
   }, [
     api,
+    stopTracking,
     beginTranslationOperation,
-    ensureStateForArticle,
     failTranslationOperation,
     input.articleId,
     isCurrentRequest,
@@ -551,71 +483,69 @@ export function useImmersiveTranslation(
       const articleId = input.articleId;
       if (!articleId) return;
 
-      const token = requestTokenRef.current + 1;
-      requestTokenRef.current = token;
-
-      ensureStateForArticle(articleId);
-      setTimedOutState(false);
-      setLoadingState(true);
+      const token = ++requestTokenRef.current;
+      stopTracking();
+      translationTrackingKeyRef.current = null;
+      setPhase('loading');
+      let trackingKey: string | undefined;
+      const actionKey = 'article.aiTranslate.retrySegment';
 
       try {
-        const enqueueResult = await api.retryArticleAiTranslateSegment(articleId, segmentIndex);
+        const result = await api.retryArticleAiTranslateSegment(articleId, segmentIndex);
         if (!isCurrentRequest(articleId, token)) return;
-        if (!enqueueResult.enqueued && enqueueResult.reason !== 'already_enqueued') {
-          setLoadingState(false);
+        if (!result.enqueued && result.reason !== 'already_enqueued') {
+          setPhase('idle');
           return;
         }
 
-        beginRetryOperation(`${articleId}:${segmentIndex}`, segmentIndex);
-        const snapshot = await loadSnapshot(articleId, token);
-        if (!isCurrentRequest(articleId, token)) return;
-        const retrySegmentState = snapshot?.segments.find(
-          (segment) => segment.segmentIndex === segmentIndex,
-        );
-        if (retrySegmentState?.status === 'succeeded') {
-          resolveRetryOperation();
-        } else if (retrySegmentState?.status === 'failed') {
-          failRetryOperation(retrySegmentState.errorMessage ?? '请稍后重试');
+        trackingKey = result.jobId ?? `${articleId}:${segmentIndex}`;
+        beginDeferredOperation({ actionKey, trackingKey });
+        // 重试复用会话，旧终态可能仍在快照和 SSE 历史中。只按目标片段判断本次结果。
+        const controller = new AbortController();
+        retryControllerRef.current = controller;
+        const { value, timedOut } = await pollWithBackoff({
+          signal: controller.signal,
+          timeoutMs: TRANSLATION_TIMEOUT_MS,
+          fn: () => api.getArticleAiTranslateSnapshot(articleId),
+          onValue: (snapshot) => {
+            setViewingState(true);
+            setSessionState(snapshot.session);
+            setSegmentsState(toSortedSegments(snapshot.segments));
+          },
+          stop: (snapshot) => {
+            const segment = snapshot.segments.find(item => item.segmentIndex === segmentIndex);
+            return !segment || segment.status === 'succeeded' || segment.status === 'failed';
+          },
+        });
+        if (!value || !isCurrentRequest(articleId, token)) return;
+        const segment = value.segments.find(item => item.segmentIndex === segmentIndex);
+        setPhase(timedOut ? 'timedOut' : 'idle');
+        if (segment?.status === 'succeeded') {
+          resolveDeferredOperation({ actionKey, trackingKey });
+        } else {
+          const err = timedOut ? '处理超时，请稍后重试' : segment?.errorMessage ?? '请稍后重试';
+          failDeferredOperation({ actionKey, trackingKey, err });
         }
-        setViewingState(true);
       } catch (err) {
-        console.error(err);
         if (!isCurrentRequest(articleId, token)) return;
-        setLoadingState(false);
+        console.error(err);
+        setPhase('idle');
+        if (trackingKey) failDeferredOperation({ actionKey, trackingKey, err });
       }
     },
-    [
-      api,
-      beginRetryOperation,
-      ensureStateForArticle,
-      failRetryOperation,
-      input.articleId,
-      isCurrentRequest,
-      loadSnapshot,
-      resolveRetryOperation,
-    ],
+    [api, input.articleId, isCurrentRequest, stopTracking],
   );
-
-  const setViewing = useCallback(
-    (value: boolean) => {
-      ensureStateForArticle(input.articleId);
-      setViewingState(value);
-    },
-    [ensureStateForArticle, input.articleId],
-  );
-
-  const isStateForCurrentArticle = stateArticleId === input.articleId;
 
   return {
-    viewing: isStateForCurrentArticle ? viewing : false,
-    loading: isStateForCurrentArticle ? loading : false,
-    missingApiKey: isStateForCurrentArticle ? missingApiKey : false,
-    waitingFulltext: isStateForCurrentArticle ? waitingFulltext : false,
-    timedOut: isStateForCurrentArticle ? timedOut : false,
-    session: isStateForCurrentArticle ? session : null,
-    segments: isStateForCurrentArticle ? segments : [],
+    viewing,
+    loading: phase === 'loading',
+    missingApiKey: phase === 'missingConfig',
+    waitingFulltext: phase === 'waitingFulltext',
+    timedOut: phase === 'timedOut',
+    session,
+    segments,
     requestTranslation,
     retrySegment,
-    setViewing,
+    setViewing: setViewingState,
   };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImmersiveTranslationApi } from '../../../features/articles/hooks/useImmersiveTranslation';
 import { useImmersiveTranslation } from '../../../features/articles/hooks/useImmersiveTranslation';
@@ -115,6 +115,25 @@ describe('useImmersiveTranslation', () => {
     beginDeferredOperationMock.mockReset();
     resolveDeferredOperationMock.mockReset();
     failDeferredOperationMock.mockReset();
+  });
+
+  it('does not open a stream when the snapshot arrives after unmount', async () => {
+    const api: ImmersiveTranslationApi = {
+      enqueueArticleAiTranslate: vi.fn().mockResolvedValue({ enqueued: true }),
+      getArticleAiTranslateSnapshot: vi.fn().mockResolvedValue({
+        session: { status: 'running' }, segments: [],
+      }),
+      retryArticleAiTranslateSegment: vi.fn(),
+      createArticleAiTranslateEventSource: vi.fn(() => new FakeEventSource() as unknown as EventSource),
+    };
+    const { result, unmount } = renderHook(() => useImmersiveTranslation({ articleId: '1', api }));
+    await act(async () => {
+      const pending = result.current.requestTranslation();
+      await Promise.resolve();
+      unmount();
+      await pending;
+    });
+    expect(api.createArticleAiTranslateEventSource).not.toHaveBeenCalled();
   });
 
   it('passes force option when requesting translation', async () => {
@@ -279,6 +298,59 @@ describe('useImmersiveTranslation', () => {
     await waitFor(() => {
       expect(screen.getByTestId('segments').textContent).toBe('0:succeeded:甲|1:succeeded:乙');
     });
+  });
+
+  it('waits for the retried segment even when the session still shows the previous failure', async () => {
+    const api: ImmersiveTranslationApi = {
+      enqueueArticleAiTranslate: vi.fn(),
+      retryArticleAiTranslateSegment: vi.fn().mockResolvedValue({ enqueued: true }),
+      getArticleAiTranslateSnapshot: vi.fn()
+        .mockResolvedValueOnce({
+          session: { status: 'partial_failed' },
+          segments: [{ segmentIndex: 1, status: 'pending' }],
+        })
+        .mockResolvedValue({
+          session: { status: 'succeeded' },
+          segments: [{ segmentIndex: 1, status: 'succeeded', translatedText: '乙' }],
+        }),
+      createArticleAiTranslateEventSource: vi.fn(),
+    };
+    render(React.createElement(HookHarness, { articleId: '1', api }));
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+    await screen.findByText('1:pending:-');
+    expect(screen.getByTestId('loading').textContent).toBe('true');
+    await screen.findByText('1:succeeded:乙');
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(resolveDeferredOperationMock).toHaveBeenCalledOnce();
+    expect(failDeferredOperationMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels retry tracking on article change and does not restore stale loading on return', async () => {
+    vi.useFakeTimers();
+    try {
+      const api: ImmersiveTranslationApi = {
+        enqueueArticleAiTranslate: vi.fn(),
+        retryArticleAiTranslateSegment: vi.fn().mockResolvedValue({ enqueued: true }),
+        getArticleAiTranslateSnapshot: vi.fn().mockResolvedValue({
+          session: { status: 'running' },
+          segments: [{ segmentIndex: 1, status: 'pending' }],
+        }),
+        createArticleAiTranslateEventSource: vi.fn(),
+      };
+      const view = (articleId: string) => React.createElement(HookHarness, { articleId, api });
+      const { rerender } = render(view('1'));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'retry' })); });
+      expect(screen.getByTestId('loading').textContent).toBe('true');
+      rerender(view('2'));
+      rerender(view('1'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
+      expect(screen.getByTestId('loading').textContent).toBe('false');
+      expect(screen.getByTestId('segments').textContent).toBe('');
+      expect(api.getArticleAiTranslateSnapshot).toHaveBeenCalledOnce();
+      expect(failDeferredOperationMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('retries failed segment and refreshes snapshot state', async () => {
