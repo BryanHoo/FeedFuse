@@ -97,8 +97,8 @@ export default function RssSettingsPanel({
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
             <div>
               <SettingTooltipLabel
-                label="每个 Feed 最多存储条数"
-                description="超出后会按最旧时间清理未收藏文章；已收藏文章会保留，因此极端情况下总数可能仍高于上限。"
+                label="每个订阅源保留上限"
+                description="超出上限时先清理最早的未收藏文章。收藏文章始终保留。"
                 className="text-sm font-medium text-foreground"
               />
             </div>
@@ -131,7 +131,7 @@ export default function RssSettingsPanel({
             <Label className="mb-2 block">
               <SettingTooltipLabel
                 label="全局关键词过滤"
-                description="对之后新入库的文章生效。先做标题和摘要关键词预过滤，命中后直接标记为已过滤。"
+                description="新文章的标题或摘要包含关键词时，将自动隐藏。"
                 className="text-sm font-medium text-foreground"
               />
             </Label>

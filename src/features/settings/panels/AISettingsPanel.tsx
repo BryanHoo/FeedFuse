@@ -195,7 +195,7 @@ export default function AISettingsPanel({
               <div className="space-y-1">
                 <SettingTooltipLabel
                   label="启用深度思考"
-                  description="适用于支持推理的模型。开启后会请求更充分的内部思考，但页面只展示最终回复，不显示思考文案。"
+                  description="仅适用于支持推理的模型，生成时间可能更长。"
                   className="text-sm font-medium text-foreground"
                 />
               </div>
@@ -215,7 +215,7 @@ export default function AISettingsPanel({
             <Label htmlFor="ai-summary-prompt" className="mb-2 block">
               <SettingTooltipLabel
                 label="摘要提示词"
-                description="留空将使用内置默认模板；建议描述摘要语言、风格和输出结构。"
+                description="可指定摘要语言、风格和结构。留空使用默认设置。"
                 className="text-sm font-medium text-foreground"
               />
             </Label>
@@ -257,7 +257,7 @@ export default function AISettingsPanel({
                     })
                   }
                   aria-pressed={translation.useSharedAi}
-                  variant={translation.useSharedAi ? "default" : "outline"}
+                  variant="outline"
                   size="compact"
                   className="px-3"
                 >
@@ -271,7 +271,7 @@ export default function AISettingsPanel({
                     })
                   }
                   aria-pressed={!translation.useSharedAi}
-                  variant={!translation.useSharedAi ? "default" : "outline"}
+                  variant="outline"
                   size="compact"
                   className="px-3"
                 >
@@ -285,7 +285,7 @@ export default function AISettingsPanel({
             <Label htmlFor="ai-translation-prompt" className="mb-2 block">
               <SettingTooltipLabel
                 label="翻译提示词"
-                description="留空将使用内置默认模板；会同时作用于标题翻译和正文翻译。"
+                description="同时用于标题和正文。留空使用默认设置。"
                 className="text-sm font-medium text-foreground"
               />
             </Label>

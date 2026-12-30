@@ -138,7 +138,7 @@
     --color-secondary-foreground: hsl(222 37% 18%);
 
     --color-muted: hsl(210 36% 96%);
-    --color-muted-foreground: hsl(215 16% 47%);
+    --color-muted-foreground: hsl(215 16% 40%);
     --color-image-placeholder: hsl(0 0% 94%);
 
     --color-accent: hsl(214 100% 96%);
@@ -156,11 +156,11 @@
     --color-error: hsl(0 72.2% 50.6%);
     --color-error-foreground: hsl(0 72.2% 28.4%);
 
-    --color-destructive: hsl(0 84.2% 60.2%);
+    --color-destructive: hsl(0 72% 46%);
     --color-destructive-foreground: hsl(210 40% 98%);
 
     --color-border: hsl(214 32% 90%);
-    --color-input: hsl(214 28% 88%);
+    --color-input: hsl(214 22% 78%);
     --color-ring: hsl(221 100% 50%);
     --color-overlay: hsl(222 47% 11% / 0.4);
     --shadow-button: none;
@@ -226,7 +226,7 @@
     --color-secondary-foreground: hsl(240 14% 93%);
 
     --color-muted: hsl(240 8% 12%);
-    --color-muted-foreground: hsl(226 8% 58%);
+    --color-muted-foreground: hsl(226 8% 68%);
     --color-image-placeholder: hsl(0 0% 15%);
 
     --color-accent: hsl(239 12% 16%);
@@ -283,29 +283,6 @@
 
   body {
     @apply bg-background text-foreground antialiased font-sans;
-  }
-
-  /* Layered ambient lighting keeps dark mode from reading as a flat black fill. */
-  .dark body {
-    background-color: var(--color-background);
-    background-image:
-      radial-gradient(
-        circle at top,
-        rgb(94 106 210 / 0.16),
-        transparent 34%
-      ),
-      radial-gradient(
-        circle at 18% 18%,
-        rgb(86 96 188 / 0.12),
-        transparent 24%
-      ),
-      radial-gradient(
-        circle at 82% 12%,
-        rgb(66 76 164 / 0.1),
-        transparent 22%
-      ),
-      linear-gradient(180deg, rgb(10 10 15 / 0.96), rgb(2 2 3 / 1));
-    background-attachment: fixed;
   }
 
   :where(h1, h2, h3, h4, h5, h6) {

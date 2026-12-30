@@ -458,9 +458,7 @@ describe('ArticleView ai translate', () => {
     expect(waitingMessage).toBeInTheDocument();
     const waitingPanel = waitingMessage.closest('div.rounded-2xl');
     expect(waitingPanel?.className).not.toContain('shadow-');
-    expect(waitingPanel?.className).toContain(
-      'color-mix(in_oklab,var(--color-muted)_78%,white_22%)',
-    );
+    expect(waitingPanel).toHaveClass('bg-muted');
   });
 
   it('全文任务排队中时右栏不显示抓取全文按钮', async () => {

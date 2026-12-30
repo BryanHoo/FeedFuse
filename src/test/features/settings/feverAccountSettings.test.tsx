@@ -180,17 +180,16 @@ describe('FeverAccountSettingsPanel', () => {
     });
   });
 
-  it('uses one dialog for create and saves fever service', async () => {
+  it('uses one inline editor for create and saves fever service', async () => {
     render(<FeverAccountSettingsPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: '添加 Fever 服务' }));
 
-    expect(screen.getByRole('dialog', { name: '添加 Fever 服务' })).toBeInTheDocument();
-    expect(screen.getByLabelText('fever 地址')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '添加 Fever 服务' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Fever 地址')).toBeInTheDocument();
     expect(screen.getByLabelText('用户名')).toBeInTheDocument();
     expect(screen.getByLabelText('密码')).toHaveAttribute('type', 'password');
-    expect(screen.getByLabelText('fever 地址')).toHaveAttribute('placeholder', 'https://reader.example.com');
-    expect(screen.getByLabelText('用户名')).toHaveAttribute('placeholder', 'your-account');
+    expect(screen.getByLabelText('Fever 地址')).toHaveAttribute('placeholder', 'https://reader.example.com');
     expect(screen.getByLabelText('密码')).toHaveAttribute('placeholder', '请输入 API Key');
     const passwordField = screen.getByLabelText('密码');
     const intervalField = screen.getByLabelText('同步间隔（分钟）');
@@ -198,7 +197,7 @@ describe('FeverAccountSettingsPanel', () => {
     expect(passwordPosition & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('启用')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: '启用该 Fever 服务' })).toBeChecked();
-    fireEvent.change(screen.getByLabelText('fever 地址'), {
+    fireEvent.change(screen.getByLabelText('Fever 地址'), {
       target: { value: 'https://reader.example.com' },
     });
     fireEvent.change(screen.getByLabelText('用户名'), {
@@ -212,7 +211,7 @@ describe('FeverAccountSettingsPanel', () => {
     await waitFor(() => {
       expect(screen.getByText('demo')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '立即同步' })).toBeInTheDocument();
-      expect(screen.queryByRole('dialog', { name: '添加 Fever 服务' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: '添加 Fever 服务' })).not.toBeInTheDocument();
     });
   });
 
@@ -487,7 +486,7 @@ describe('FeverAccountSettingsPanel', () => {
 
     await screen.findByText('demo');
     fireEvent.click(screen.getByRole('button', { name: '删除服务' }));
-    expect(screen.getByText(/会删除该 Fever 服务下的所有 fever 源/i)).toBeInTheDocument();
+    expect(screen.getByText(/及其所有 Fever 订阅源/i)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: '确认删除' }));
 
     await waitFor(() => {
@@ -712,7 +711,7 @@ describe('FeverAccountSettingsPanel', () => {
     });
   });
 
-  it('opens shared edit dialog, updates interval to zero, and reflects disabled auto sync', async () => {
+  it('opens shared inline editor, updates interval to zero, and reflects disabled auto sync', async () => {
     let accounts: FeverAccountFixture[] = [
       {
         id: '1',
@@ -775,11 +774,10 @@ describe('FeverAccountSettingsPanel', () => {
 
     await screen.findByText('demo');
     fireEvent.click(screen.getByRole('button', { name: '编辑 demo' }));
-    expect(screen.getByRole('dialog', { name: '编辑 Fever 服务' })).toBeInTheDocument();
-    expect(screen.getByLabelText('fever 地址')).toHaveAttribute('placeholder', 'https://reader.example.com');
-    expect(screen.getByLabelText('用户名')).toHaveAttribute('placeholder', 'your-account');
+    expect(screen.getByRole('region', { name: '编辑 Fever 服务' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Fever 地址')).toHaveAttribute('placeholder', 'https://reader.example.com');
     expect(screen.getByLabelText('密码')).toHaveAttribute('placeholder', '留空表示不修改');
-    fireEvent.change(screen.getByLabelText('fever 地址'), {
+    fireEvent.change(screen.getByLabelText('Fever 地址'), {
       target: { value: 'https://updated.example.com' },
     });
     fireEvent.change(screen.getByLabelText('用户名'), {
@@ -924,7 +922,7 @@ describe('FeverAccountSettingsPanel', () => {
 
     await screen.findByText('demo');
 
-    expect(screen.queryByLabelText('fever 地址')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Fever 地址')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('密码')).not.toBeInTheDocument();
     expect(screen.getByText('上次同步')).toBeInTheDocument();
     expect(screen.getByText('https://reader.example.com')).toBeInTheDocument();

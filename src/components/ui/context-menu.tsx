@@ -141,7 +141,7 @@ const ContextMenuLabel = React.forwardRef<
   <ContextMenuPrimitive.Label
     ref={ref}
     className={cn(
-      'px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground',
+      'px-2.5 pb-1 pt-1.5 text-[10px] font-semibold text-muted-foreground',
       inset && 'pl-8',
       className,
     )}
@@ -161,7 +161,7 @@ ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
 const ContextMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
   return (
     <span
-      className={cn('ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground', className)}
+      className={cn('ml-auto shrink-0 text-[10px] font-semibold text-muted-foreground', className)}
       {...props}
     />
   );

@@ -1,16 +1,6 @@
 import { Bot, Flame, KeyRound, Palette, Rss, ScrollText, type LucideIcon } from 'lucide-react';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -58,7 +48,7 @@ const sectionItems: SettingsSectionItem[] = [
 
 const autosaveStatusMeta = {
   idle: {
-    label: '未修改',
+    label: '',
     toneClass: 'text-muted-foreground',
   },
   saving: {
@@ -92,22 +82,16 @@ function describeErrorField(field: string): string {
   const rssField = field.match(/^rss\.sources\.(\d+)\.(name|url)$/);
   if (rssField) return `第 ${Number(rssField[1]) + 1} 个订阅源${rssField[2] === 'name' ? '名称' : '地址'}`;
   const section = sectionItems.find((item) => field.startsWith(`${item.key}.`));
-  return section ? `${section.label}设置（${field}）` : `设置字段（${field}）`;
+  return section ? `${section.label}设置` : '设置';
 }
-
-const settingsSectionTabClassName =
-  'group relative min-w-[152px] justify-start rounded-xl border border-transparent bg-transparent px-3 py-2.5 text-left text-muted-foreground transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-border/70 hover:bg-background/55 hover:text-foreground dark:hover:border-white/[0.05] dark:hover:bg-[color-mix(in_oklab,var(--color-primary)_8%,var(--color-card)_92%)] data-[state=active]:border-border data-[state=active]:bg-[color-mix(in_oklab,var(--color-background)_84%,white_16%)] data-[state=active]:text-foreground dark:data-[state=active]:border-[rgba(94,106,210,0.14)] dark:data-[state=active]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card)_90%)] md:min-w-0 md:w-full md:px-3 md:py-3 md:pl-7 md:before:absolute md:before:inset-y-3 md:before:left-2 md:before:w-[3px] md:before:rounded-full md:before:content-[\'\'] md:data-[state=active]:before:bg-[linear-gradient(180deg,var(--color-primary),color-mix(in_oklab,var(--color-primary)_74%,white_26%))]';
-
-const settingsSectionIconClassName =
-  'mt-0.5 shrink-0 text-muted-foreground transition-colors duration-200 group-data-[state=active]:text-primary group-hover:text-foreground';
-
-const settingsSectionLabelClassName =
-  'text-sm font-medium text-foreground/90 transition-colors group-data-[state=active]:text-foreground group-hover:text-foreground';
 
 export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerProps) {
   const [draftVersion, setDraftVersion] = useState(0);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<SettingsSectionKey>('general');
+  const [activeSection, setActiveSection] = useState<SettingsSectionKey>(() => {
+    const key = new URLSearchParams(window.location.search).get('settings');
+    return sectionItems.find((item) => item.key === key)?.key ?? 'general';
+  });
   const [opmlImporting, setOpmlImporting] = useState(false);
   const [opmlExporting, setOpmlExporting] = useState(false);
   const [lastOpmlImportResult, setLastOpmlImportResult] =
@@ -172,8 +156,19 @@ export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerPr
     })();
   }, [hydratePersistedSettings, loadDraft]);
 
+  useEffect(() => {
+    // 只替换设置相关参数，保留阅读位置，切换页签不增加浏览历史。
+    const url = new URL(window.location.href);
+    url.searchParams.set('settings', activeSection);
+    if (activeSection !== 'logging') url.searchParams.delete('logPage');
+    window.history.replaceState(window.history.state, '', url);
+  }, [activeSection]);
 
   const forceClose = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('settings');
+    url.searchParams.delete('logPage');
+    window.history.replaceState(window.history.state, '', url);
     discardDraft();
     onClose();
   };
@@ -324,8 +319,16 @@ export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerPr
                   </Button>
                 ) : null}
               </div>
-            ) : autosave.status === 'saved' ? (
-              <p className="px-4 pt-3 text-xs text-muted-foreground md:px-6">本次设置和密钥修改均已保存。</p>
+            ) : null}
+
+            {closeConfirmOpen ? (
+              <div role="alert" className="flex flex-wrap items-center gap-2 border-b p-4 text-sm">
+                <p className="mr-auto">关闭后会丢失未成功保存的修改</p>
+                <Button autoFocus variant="outline" onClick={() => setCloseConfirmOpen(false)}>
+                  继续编辑
+                </Button>
+                <Button variant="destructive" onClick={forceClose}>放弃修改并关闭</Button>
+              </div>
             ) : null}
 
             {draft ? (
@@ -335,10 +338,10 @@ export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerPr
                 className="min-h-0 flex-1"
               >
                 <div className="flex h-full min-h-0 flex-col md:flex-row">
-                  <aside className="border-b border-border/70 bg-muted/40 backdrop-blur md:w-60 md:shrink-0 md:border-b-0 md:border-r md:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-muted)_82%,white_18%),transparent)] supports-[backdrop-filter]:bg-muted/30">
+                  <aside className="border-b border-border/70 bg-muted/40 backdrop-blur md:w-48 md:shrink-0 md:border-b-0 md:border-r supports-[backdrop-filter]:bg-muted/30">
                     <TabsList
                       aria-label="设置导航"
-                      className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-none bg-transparent px-3 py-4 text-muted-foreground md:flex-col md:items-stretch md:gap-1.5 md:overflow-visible md:px-3 md:py-5"
+                      className="grid h-auto w-full grid-cols-3 gap-1 rounded-none bg-transparent p-2 md:grid-cols-1 md:p-3"
                     >
                       {sectionItems.map(({ key, label, icon: Icon }) => {
                         const errorCount = sectionErrors[key];
@@ -349,32 +352,22 @@ export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerPr
                             value={key}
                             data-testid={`settings-section-tab-${key}`}
                             onClick={() => setActiveSection(key)}
-                            className={settingsSectionTabClassName}
+                            className="h-9 gap-2 rounded-md px-1 hover:bg-accent data-[state=active]:bg-accent data-[state=active]:text-primary dark:data-[state=active]:text-foreground md:justify-start md:px-3"
                           >
-                            <div className="flex w-full items-start justify-between gap-2.5">
-                              <div className="flex items-start gap-2.5">
-                                <Icon
-                                  size={16}
-                                  aria-hidden="true"
-                                  className={settingsSectionIconClassName}
-                                />
-                                <div>
-                                  <p className={settingsSectionLabelClassName}>{label}</p>
-                                </div>
-                              </div>
-                              {errorCount > 0 ? (
-                                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-error px-1.5 text-[11px] font-semibold text-error-foreground">
-                                  {errorCount}
-                                </span>
-                              ) : null}
-                            </div>
+                            <Icon size={16} aria-hidden="true" className="hidden shrink-0 md:block" />
+                            {label}
+                            {errorCount > 0 ? (
+                              <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">
+                                {errorCount}
+                              </span>
+                            ) : null}
                           </TabsTrigger>
                         );
                       })}
                     </TabsList>
                   </aside>
 
-                  <div className="min-h-0 min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6">
+                  <div className="min-h-0 min-w-0 flex-1 p-4 md:p-5">
                     <div className="flex h-full min-h-0 w-full flex-col">
                       <TabsContent value="general" className="mt-0 h-full overflow-y-auto">
                         <GeneralSettingsPanel
@@ -420,30 +413,6 @@ export default function SettingsCenterDrawer({ onClose }: SettingsCenterDrawerPr
           </div>
         </SheetContent>
       </Sheet>
-
-      <AlertDialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认关闭</AlertDialogTitle>
-            <AlertDialogDescription>关闭后会丢失未成功保存的修改</AlertDialogDescription>
-          </AlertDialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {hasErrors ? '请继续编辑并修正字段错误，或确认放弃未保存的草稿。'
-              : '请继续编辑并重试保存，或确认放弃未确认保存的草稿。'}
-          </p>
-          <AlertDialogFooter>
-            <AlertDialogCancel>继续编辑</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setCloseConfirmOpen(false);
-                forceClose();
-              }}
-            >
-              确认关闭
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

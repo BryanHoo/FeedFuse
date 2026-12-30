@@ -114,7 +114,11 @@ export default function ReaderApp({
 
   return (
     <>
-      <ReaderLayout renderedAt={renderedAt} initialSelectedView={initialSelectedView} />
+      <ReaderLayout
+        renderedAt={renderedAt}
+        initialSelectedView={initialSelectedView}
+        initializing={!userScopedStateReady}
+      />
       {userScopedStateReady && currentUserId && <BatchReadProgress key={currentUserId} userId={currentUserId} />}
       <ToastHost />
     </>

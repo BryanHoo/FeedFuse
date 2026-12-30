@@ -7,13 +7,11 @@ export interface LogSearchBarProps {
 
 export function LogSearchBar(props: LogSearchBarProps) {
   return (
-    <div>
-      <Input
-        aria-label="搜索日志"
-        value={props.keyword}
-        onChange={(event) => props.onKeywordChange(event.target.value)}
-        placeholder="例如：message、source 或 category…"
-      />
-    </div>
+    <Input
+      aria-label="搜索日志"
+      value={props.keyword}
+      onChange={(event) => props.onKeywordChange(event.target.value)}
+      placeholder="搜索消息、来源或分类"
+    />
   );
 }

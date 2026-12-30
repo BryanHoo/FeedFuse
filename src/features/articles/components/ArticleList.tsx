@@ -1,6 +1,7 @@
 import { CheckCheck, CircleDot, LayoutGrid, List, RefreshCw } from "lucide-react";
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type UIEvent,
   useCallback,
   useEffect,
@@ -132,6 +133,11 @@ async function pollFeedRefreshRunStatus(input: {
 
   return null;
 }
+const publicationClock = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 const PREVIEW_PRELOAD_MAX_CONCURRENT = 2;
 const VIRTUAL_OVERSCAN = 8;
 const LOAD_MORE_THRESHOLD_PX = 320;
@@ -168,11 +174,13 @@ function shouldShowFilteredBadge(input: { filterStatus?: string; isFiltered?: bo
 }
 
 interface ArticleListProps {
+  initializing?: boolean;
   renderedAt?: string;
   initialSelectedView?: ViewType;
 }
 
 export default function ArticleList({
+  initializing = false,
   renderedAt,
   initialSelectedView,
 }: ArticleListProps = {}) {
@@ -182,10 +190,12 @@ export default function ArticleList({
   const selectedArticleId = useAppStore((state) => state.selectedArticleId);
   const setSelectedArticle = useAppStore((state) => state.setSelectedArticle);
   const markAllAsRead = useAppStore((state) => state.markAllAsRead);
-  const showUnreadOnly = useAppStore((state) => state.showUnreadOnly);
+  const showUnreadOnly = useAppStore((state) => state.showUnreadOnly) && !initializing;
   const toggleShowUnreadOnly = useAppStore((state) => state.toggleShowUnreadOnly);
   const loadSnapshot = useAppStore((state) => state.loadSnapshot);
   const newArticlesAvailable = useAppStore((state) => state.newArticlesAvailable);
+  const snapshotLoading = useAppStore((state) => state.snapshotLoading) || initializing;
+  const snapshotFailed = useAppStore((state) => state.snapshotFailed);
   const newArticlesLoading = useAppStore((state) => state.newArticlesLoading);
   const loadMoreSnapshot = useAppStore((state) => state.loadMoreSnapshot);
   const articleListHasMore = useAppStore((state) => state.articleListHasMore);
@@ -597,7 +607,7 @@ export default function ArticleList({
   })();
 
   const getArticleButtonLabel = useCallback(
-    (article: (typeof filteredArticles)[number], displayTitle: string) => {
+    (article: (typeof filteredArticles)[number], displayTitle: string, time: string) => {
       const labelParts = [displayTitle];
       const feedTitle = feedTitleById.get(article.feedId) ?? "";
 
@@ -605,7 +615,7 @@ export default function ArticleList({
         labelParts.push(feedTitle);
       }
 
-      labelParts.push(formatRelativeTime(article.publishedAt, referenceTime));
+      labelParts.push(formatRelativeTime(article.publishedAt, referenceTime), time);
       if (shouldShowFilteredBadge(article)) {
         labelParts.push(getFilteredReasonLabel(article.filteredBy));
       }
@@ -615,6 +625,13 @@ export default function ArticleList({
     },
     [feedTitleById, referenceTime],
   );
+
+  const handleArticleClick = (event: MouseEvent<HTMLButtonElement>, id: string) => {
+    // 仅忽略在当前行拖选文字后的点击，键盘激活和其他区域的选区不影响打开文章。
+    const selection = window.getSelection();
+    if (event.detail && selection?.toString() && event.currentTarget.contains(selection.anchorNode)) return;
+    setSelectedArticle(id);
+  };
 
   const handleArticleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, articleId: string) => {
@@ -969,7 +986,7 @@ export default function ArticleList({
           className="flex items-center px-4 py-2"
           style={{ height: row.height }}
         >
-          <h3 className="text-[18px] font-semibold tracking-tight text-foreground">
+          <h3 className="text-sm font-medium text-muted-foreground">
             {row.sectionTitle}
           </h3>
         </div>
@@ -995,19 +1012,63 @@ export default function ArticleList({
         })
       : article.summary;
 
-    if (effectiveDisplayMode === "list") {
+    // 日期由分组标题提供。两种列表共用行尾信息，悬停或读屏仍可获取完整日期。
+    const isList = effectiveDisplayMode === "list";
+    const rowId = `${isList ? "article-list-row" : "article-card"}-${article.id}`;
+    const published = new Date(article.publishedAt);
+    const publishedLabel = Number.isNaN(published.getTime()) ? "" : publicationClock.format(published);
+    const metadata = (
+      <div className={cn(
+        "flex items-center justify-between gap-3 text-xs tabular-nums",
+        isList ? "mt-1" : "mt-auto pt-1.5",
+      )}>
+        <div className="min-w-0 flex items-center gap-2">
+          <span
+            data-testid={`${rowId}-feed`}
+            data-selected-row-feed
+            className="min-w-0 truncate font-medium text-muted-foreground"
+          >
+            {getFeedTitle(article.feedId)}
+          </span>
+          {articleFiltered ? (
+            <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-xs font-medium">
+              {getFilteredReasonLabel(article.filteredBy)}
+            </Badge>
+          ) : null}
+        </div>
+        <div className="shrink-0 flex items-center gap-1.5">
+          {!article.isRead && (
+            <span
+              data-testid={`${rowId}-unread-dot`}
+              aria-hidden="true"
+              className={unreadSignalDotClassName}
+            />
+          )}
+          <span
+            data-testid={`${rowId}-time`}
+            title={publishedLabel ? published.toLocaleString("zh-CN") : undefined}
+            data-selected-row-time
+            className={article.isRead ? "text-muted-foreground" : unreadSignalTimeClassName}
+          >
+            {publishedLabel}
+          </span>
+        </div>
+      </div>
+    );
+
+    if (isList) {
       return (
         <button
           key={row.key}
           data-article-nav="true"
           data-article-id={article.id}
           type="button"
-          onClick={() => setSelectedArticle(article.id)}
+          onClick={(event) => handleArticleClick(event, article.id)}
           onKeyDown={(event) => handleArticleKeyDown(event, article.id)}
           aria-current={selectedArticleId === article.id ? "true" : undefined}
-          aria-label={getArticleButtonLabel(article, displayTitle)}
+          aria-label={getArticleButtonLabel(article, displayTitle, publishedLabel)}
           className={cn(
-            "w-full rounded-xl border border-transparent px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:border-white/[0.03]",
+            "w-full cursor-pointer select-text rounded-lg border border-transparent px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:border-white/[0.03]",
             selectedArticleId === article.id
               ? SELECTED_ARTICLE_ROW_CLASS_NAME
               : READER_PANE_HOVER_BACKGROUND_CLASS_NAME,
@@ -1028,38 +1089,7 @@ export default function ArticleList({
             >
               {displayTitle}
             </span>
-            <div className="mt-1 flex items-center justify-between gap-3 text-[11px]">
-              <div className="min-w-0 flex items-center gap-2">
-                <span
-                  data-testid={`article-list-row-${article.id}-feed`}
-                  data-selected-row-feed
-                  className="min-w-0 max-w-[10.5rem] truncate font-medium text-muted-foreground"
-                >
-                  {getFeedTitle(article.feedId)}
-                </span>
-                {articleFiltered ? (
-                  <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-[10px] font-medium">
-                    {getFilteredReasonLabel(article.filteredBy)}
-                  </Badge>
-                ) : null}
-              </div>
-              <div className="shrink-0 flex items-center gap-1.5">
-                {!article.isRead && (
-                  <span
-                    data-testid={`article-list-row-${article.id}-unread-dot`}
-                    aria-hidden="true"
-                    className={unreadSignalDotClassName}
-                  />
-                )}
-                <span
-                  data-testid={`article-list-row-${article.id}-time`}
-                  data-selected-row-time
-                  className={article.isRead ? "text-muted-foreground" : unreadSignalTimeClassName}
-                >
-                  {formatRelativeTime(article.publishedAt, referenceTime)}
-                </span>
-              </div>
-            </div>
+            {metadata}
           </div>
         </button>
       );
@@ -1079,12 +1109,12 @@ export default function ArticleList({
           articleCardRefs.current.delete(article.id);
         }}
         type="button"
-        onClick={() => setSelectedArticle(article.id)}
+        onClick={(event) => handleArticleClick(event, article.id)}
         onKeyDown={(event) => handleArticleKeyDown(event, article.id)}
         aria-current={selectedArticleId === article.id ? "true" : undefined}
-        aria-label={getArticleButtonLabel(article, displayTitle)}
+        aria-label={getArticleButtonLabel(article, displayTitle, publishedLabel)}
         className={cn(
-          "w-full rounded-xl border border-transparent px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:border-white/[0.03]",
+          "w-full cursor-pointer select-text rounded-lg border border-transparent px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:border-white/[0.03]",
           selectedArticleId === article.id
             ? SELECTED_ARTICLE_ROW_CLASS_NAME
             : READER_PANE_HOVER_BACKGROUND_CLASS_NAME,
@@ -1124,41 +1154,11 @@ export default function ArticleList({
               {articleBriefContent}
             </p>
 
-            <div className="mt-auto flex items-center justify-between gap-3 pt-1.5 text-[11px]">
-              <div className="min-w-0 flex items-center gap-2">
-                <span
-                  data-selected-row-feed
-                  className="max-w-[10.5rem] truncate font-medium text-muted-foreground"
-                >
-                  {getFeedTitle(article.feedId)}
-                </span>
-                {articleFiltered ? (
-                  <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-[10px] font-medium">
-                    {getFilteredReasonLabel(article.filteredBy)}
-                  </Badge>
-                ) : null}
-              </div>
-              <div className="shrink-0 flex items-center gap-1.5">
-                {!article.isRead && (
-                  <span
-                    data-testid={`article-card-${article.id}-unread-dot`}
-                    aria-hidden="true"
-                    className={unreadSignalDotClassName}
-                  />
-                )}
-                <span
-                  data-testid={`article-card-${article.id}-time`}
-                  data-selected-row-time
-                  className={article.isRead ? "text-muted-foreground" : unreadSignalTimeClassName}
-                >
-                  {formatRelativeTime(article.publishedAt, referenceTime)}
-                </span>
-              </div>
-            </div>
+            {metadata}
           </div>
 
           {showPreviewImage && previewImage ? (
-            <div className="h-full w-24 shrink-0 overflow-hidden rounded-lg bg-muted dark:bg-[linear-gradient(180deg,rgba(14,14,18,0.96),rgba(9,9,12,0.92))]">
+            <div className="h-full w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
               <img
                 src={previewImage.src}
                 alt=""
@@ -1190,12 +1190,12 @@ export default function ArticleList({
 
   return (
     <div
-      className="flex h-full flex-col dark:bg-[linear-gradient(180deg,rgba(14,14,18,0.3),rgba(8,8,10,0))]"
-      aria-busy={refreshing || displayModeSaving}
+      className="flex h-full flex-col"
+      aria-busy={snapshotLoading || refreshing || displayModeSaving}
     >
       <div className="flex h-12 min-w-0 items-center justify-between gap-3 border-b border-transparent px-4 dark:border-white/[0.04]">
         <h2
-          className="min-w-0 truncate text-[0.96rem] font-semibold tracking-[0.01em]"
+          className="min-w-0 truncate text-base font-semibold"
           title={headerTitle}
         >
           {headerTitle}
@@ -1232,7 +1232,7 @@ export default function ArticleList({
               onClick={handleMarkAllAsRead}
             />
           )}
-          <span className="text-[10px] font-medium text-muted-foreground">{articleCount} 篇</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{articleCount} 篇</span>
         </div>
       </div>
 
@@ -1260,7 +1260,18 @@ export default function ArticleList({
         >
           {articleSections.length === 0 ? (
             <div className="flex min-h-full items-center justify-center px-6 py-10">
-              <p className="text-center text-muted-foreground">{emptyStateMessage}</p>
+              {snapshotFailed && !snapshotLoading ? (
+                <div className="space-y-3 text-center text-sm">
+                  <p role="alert">文章加载失败</p>
+                  <Button variant="outline" onClick={() => void loadSnapshot({ view: selectedView })}>
+                    重新加载文章
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground" role="status">
+                  {snapshotLoading ? "正在加载文章…" : emptyStateMessage}
+                </p>
+              )}
             </div>
           ) : (
             <>

@@ -28,11 +28,12 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText('密码'), {
       target: { value: 'initial-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '进入 FeedFuse' }));
+    fireEvent.click(screen.getByRole('button', { name: '登录' }));
 
     await waitFor(() => {
       expect(loginMock).toHaveBeenCalledWith({ username: 'admin', password: 'initial-password' });
     });
+    expect(await screen.findByRole('button', { name: '登录中…' })).toBeDisabled();
   });
 
   it('shows api error message when login fails', async () => {
@@ -45,8 +46,9 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText('密码'), {
       target: { value: 'wrong-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '进入 FeedFuse' }));
+    fireEvent.click(screen.getByRole('button', { name: '登录' }));
 
-    expect(await screen.findByText('密码错误，请重试')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('密码错误，请重试');
+    expect(screen.getByRole('button', { name: '登录' })).toBeEnabled();
   });
 });

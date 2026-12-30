@@ -96,31 +96,23 @@ export default function FeedTranslationPolicyDialog({
       <DialogContent closeLabel="关闭翻译配置" className={DIALOG_FORM_CONTENT_CLASS_NAME}>
         <DialogHeader>
           <DialogTitle>翻译配置</DialogTitle>
-          <DialogDescription>仅保存自动触发规则，现在不会立即开始翻译。</DialogDescription>
+          <DialogDescription>保存设置不会立即翻译。</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
-            <div className="space-y-1">
-              <Label>收到新文章时自动翻译标题</Label>
-              <p className="text-xs text-muted-foreground">新文章入库后自动翻译标题。</p>
-            </div>
+        <div className="divide-y divide-border">
+          <div className="flex items-center justify-between gap-4 py-3">
+            <Label htmlFor="translation-title">收到新文章时自动翻译标题</Label>
             <Switch
               id="translation-title"
-              aria-label="收到新文章时自动翻译标题"
               checked={titleTranslateEnabled}
               onCheckedChange={setTitleTranslateEnabled}
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
-            <div className="space-y-1">
-              <Label>收到新文章时自动翻译正文</Label>
-              <p className="text-xs text-muted-foreground">新文章入库后会自动加入正文翻译队列。</p>
-            </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <Label htmlFor="translation-body-fetch">收到新文章时自动翻译正文</Label>
             <Switch
               id="translation-body-fetch"
-              aria-label="收到新文章时自动翻译正文"
               checked={bodyTranslateOnFetchEnabled}
               onCheckedChange={(checked) =>
                 syncBodyTranslationFlags({ bodyTranslateOnFetchEnabled: checked }, 'fetch')
@@ -128,14 +120,10 @@ export default function FeedTranslationPolicyDialog({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border border-border px-3 py-2.5">
-            <div className="space-y-1">
-              <Label>打开文章时自动翻译正文</Label>
-              <p className="text-xs text-muted-foreground">打开文章后会自动加入正文翻译队列。</p>
-            </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <Label htmlFor="translation-body-open">打开文章时自动翻译正文</Label>
             <Switch
               id="translation-body-open"
-              aria-label="打开文章时自动翻译正文"
               checked={bodyTranslateOnOpenEnabled}
               onCheckedChange={(checked) =>
                 syncBodyTranslationFlags({ bodyTranslateOnOpenEnabled: checked }, 'open')

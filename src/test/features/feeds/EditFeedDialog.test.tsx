@@ -36,7 +36,7 @@ describe('EditFeedDialog', () => {
     );
 
     expect(screen.getByLabelText('名称')).toBeDisabled();
-    expect(screen.getByLabelText('URL')).toBeDisabled();
+    expect(screen.getByLabelText('RSS 地址')).toBeDisabled();
     expect(screen.getByLabelText('分类')).toBeDisabled();
   });
 });

@@ -12,7 +12,7 @@ import ArticleList from '../../articles/components/ArticleList';
 import ArticleView, { dispatchReaderArticleCommand } from '../../articles/components/ArticleView';
 import FeedList from '../../feeds/components/FeedList';
 import ResizeHandle from './ResizeHandle';
-import { getSelectedArticleFromState, useAppStore } from '../../../store/appStore';
+import { useAppStore } from '../../../store/appStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import type { ViewType } from '../../../types';
 import { Button } from '@/components/ui/button';
@@ -23,10 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import {
   FROSTED_HEADER_CLASS_NAME,
-  READER_FEED_DRAWER_SHEET_CLASS_NAME,
   READER_TABLET_ARTICLE_PANE_CLASS_NAME,
 } from '@/lib/ui/designSystem';
 import { cn } from '@/lib/utils';
@@ -180,20 +178,18 @@ const GlobalSearchDialog = dynamic(() => import('./GlobalSearchDialog'), {
 });
 
 interface ReaderLayoutProps {
+  initializing?: boolean;
   renderedAt?: string;
   initialSelectedView?: ViewType;
 }
 
-export default function ReaderLayout({ renderedAt, initialSelectedView }: ReaderLayoutProps = {}) {
+export default function ReaderLayout({ renderedAt, initialSelectedView, initializing }: ReaderLayoutProps = {}) {
   const sidebarCollapsed = useAppStore((state) => state.sidebarCollapsed);
   const selectedView = useAppStore((state) => state.selectedView);
   const selectedArticleId = useAppStore((state) => state.selectedArticleId);
   const setSelectedArticle = useAppStore((state) => state.setSelectedArticle);
   const general = useSettingsStore((state) => state.persistedSettings.general);
   const updateReaderLayoutSettings = useSettingsStore((state) => state.updateReaderLayoutSettings);
-  const selectedArticleTitle = useAppStore(
-    (state) => getSelectedArticleFromState(state)?.title ?? '',
-  );
   const selectedViewLabel = useAppStore((state) => {
     if (MOBILE_SMART_VIEW_LABELS[state.selectedView]) {
       return MOBILE_SMART_VIEW_LABELS[state.selectedView];
@@ -201,7 +197,9 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
 
     return state.feeds.find((feed) => feed.id === state.selectedView)?.title ?? '订阅视图';
   });
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('settings'),
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [activeSearchHighlightQuery, setActiveSearchHighlightQuery] = useState('');
@@ -234,10 +232,9 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
   const feedSheetOpen = !isDesktop && feedSheetState.open && feedSheetState.selectionKey === selectionKey;
   const leftPaneWidth = sidebarCollapsed ? 0 : general.leftPaneWidth;
   const middlePaneWidth = general.middlePaneWidth;
-  const mobileHeading = selectedArticleId ? selectedArticleTitle || '阅读文章' : selectedViewLabel;
   const mobileSurfaceClassName = cn(
     'overflow-hidden border border-border/60 bg-[color-mix(in_oklab,var(--color-background)_86%,white_14%)] shadow-none supports-[backdrop-filter]:bg-[color-mix(in_oklab,var(--color-background)_78%,white_22%)]',
-    'dark:border-white/[0.06] dark:bg-[linear-gradient(180deg,rgba(15,15,19,0.94),rgba(9,9,12,0.9))] dark:supports-[backdrop-filter]:bg-[linear-gradient(180deg,rgba(15,15,19,0.84),rgba(9,9,12,0.78))]',
+    'dark:border-white/[0.06]',
   );
 
   const setResizePreviewOffset = useCallback((target: ResizeTarget, offset: number) => {
@@ -568,7 +565,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
       ref={layoutRef}
       data-testid="reader-layout-root"
       className={cn(
-        'relative flex h-screen overflow-hidden bg-background text-foreground dark:bg-[radial-gradient(ellipse_at_top,rgba(15,15,22,0.98)_0%,rgba(7,7,10,0.98)_48%,rgba(2,2,3,1)_100%)]',
+        'relative flex h-dvh overflow-hidden bg-background text-foreground',
         !isDesktop && 'flex-col',
       )}
     >
@@ -577,7 +574,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
           <div
             data-testid="reader-feed-pane"
             className={cn(
-              'shrink-0 overflow-hidden border-r bg-muted/55 transition-colors duration-200 dark:border-white/[0.05] dark:bg-[linear-gradient(180deg,rgba(14,14,18,0.96),rgba(9,9,12,0.94))]',
+              'shrink-0 overflow-hidden border-r bg-muted/55 transition-colors duration-200 dark:border-white/[0.05]',
               isResizeTargetActive('left') ? 'border-primary/60' : 'border-border',
             )}
             style={{ width: `${leftPaneWidth}px` }}
@@ -598,12 +595,13 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
           <div
             data-testid="reader-article-pane"
             className={cn(
-              'shrink-0 border-r bg-muted/15 transition-colors duration-200 dark:border-white/[0.05] dark:bg-[linear-gradient(180deg,rgba(11,11,15,0.94),rgba(7,7,10,0.9))]',
+              'shrink-0 border-r bg-muted/15 transition-colors duration-200 dark:border-white/[0.05]',
               isResizeTargetActive('middle') ? 'border-primary/60' : 'border-border',
             )}
             style={{ width: `${middlePaneWidth}px` }}
           >
             <MemoizedArticleList
+              initializing={initializing}
               key={selectedView}
               renderedAt={renderedAt}
               initialSelectedView={initialSelectedView}
@@ -620,7 +618,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
             onPointerLeave={() => handleResizeHandleLeave('middle')}
           />
 
-          <div className="relative flex-1 overflow-hidden bg-background dark:bg-[radial-gradient(circle_at_top,rgba(94,106,210,0.09),transparent_26%),linear-gradient(180deg,rgba(8,8,11,0.95),rgba(3,3,4,1))]">
+          <div className="relative flex-1 overflow-hidden bg-background">
             <MemoizedArticleView
               renderedAt={renderedAt}
               highlightQuery={activeSearchHighlightQuery}
@@ -632,8 +630,6 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
       ) : (
         <>
           <div className="relative min-h-0 flex-1 overflow-hidden">
-            <div className="absolute inset-x-0 top-0 h-40 bg-[radial-gradient(circle_at_top,rgba(74,107,255,0.14),transparent_72%)] dark:bg-[radial-gradient(circle_at_top,rgba(94,106,210,0.2),transparent_72%)]" />
-
             <div className="relative flex h-full min-h-0 flex-col">
               <div
                 data-testid="reader-non-desktop-topbar"
@@ -669,7 +665,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
 
                 <div className="min-w-0 flex-1 px-1 text-center">
                   <h1 className="truncate text-sm font-semibold text-foreground sm:text-[15px]">
-                    {mobileHeading}
+                    {selectedViewLabel}
                   </h1>
                 </div>
 
@@ -707,6 +703,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
                     )}
                   >
                     <MemoizedArticleList
+                      initializing={initializing}
                       key={selectedView}
                       renderedAt={renderedAt}
                       initialSelectedView={initialSelectedView}
@@ -733,7 +730,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
                 >
                   <div
                     className={cn(
-                      'h-full min-h-0 bg-background/96 dark:bg-[linear-gradient(180deg,rgba(10,10,14,0.96),rgba(6,6,9,0.98))]',
+                      'h-full min-h-0 bg-background/96',
                       selectedArticleId
                         ? 'rounded-none'
                         : 'rounded-t-[1.35rem] border-t border-border/60 dark:border-white/[0.05]',
@@ -747,6 +744,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
                       />
                     ) : (
                       <MemoizedArticleList
+                        initializing={initializing}
                         key={selectedView}
                         renderedAt={renderedAt}
                         initialSelectedView={initialSelectedView}
@@ -760,32 +758,12 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
         </>
       )}
 
-      {!isDesktop ? (
-        <Sheet
-          open={feedSheetOpen}
-          onOpenChange={(open) =>
-            setFeedSheetState((currentState) => ({
-              ...currentState,
-              open,
-            }))
-          }
-        >
-          <SheetContent
-            side="left"
-            className={READER_FEED_DRAWER_SHEET_CLASS_NAME}
-            data-testid="reader-feed-drawer"
-            closeLabel="关闭订阅源列表"
-            overlayProps={{ 'data-testid': 'reader-feed-drawer-overlay' }}
-          >
-            <SheetTitle className="sr-only">导航与 RSS 源</SheetTitle>
-            <SheetDescription className="sr-only">切换视图、分类和 RSS 源</SheetDescription>
-            <MemoizedFeedList
-              initialSelectedView={initialSelectedView}
-              reserveCloseButtonSpace
-            />
-          </SheetContent>
-        </Sheet>
-      ) : null}
+      {feedSheetOpen && (
+        <MemoizedFeedList
+          initialSelectedView={initialSelectedView}
+          onCloseDrawer={() => setFeedSheetState({ open: false, selectionKey })}
+        />
+      )}
 
       {searchOpen ? (
         <GlobalSearchDialog
@@ -817,7 +795,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
           <div className="grid gap-5 px-5 py-5 sm:grid-cols-3">
             {READER_SHORTCUT_GROUPS.map((group) => (
               <section key={group.title} className="min-w-0">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
                   {group.title}
                 </h3>
                 <dl className="space-y-2.5">
@@ -838,7 +816,7 @@ export default function ReaderLayout({ renderedAt, initialSelectedView }: Reader
         </DialogContent>
       </Dialog>
 
-      {settingsOpen && <SettingsCenterModal onClose={() => setSettingsOpen(false)} />}
+      {!initializing && settingsOpen && <SettingsCenterModal onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

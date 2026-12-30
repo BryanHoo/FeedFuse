@@ -54,13 +54,13 @@ function readReaderSelectionFromUrl(): { selectedView: ViewType; selectedArticle
 }
 
 function persistReaderSelectionToUrl(
-  selectedView: ViewType,
-  selectedArticleId: string | null,
+  state: AppState,
   mode: ReaderSelectionHistoryMode,
 ): void {
   if (typeof window === 'undefined' || mode === 'none') return;
 
   try {
+    const { selectedView, selectedArticleId, showUnreadOnly, unreadOnlyByView } = state;
     const currentUrl = new URL(window.location.href);
     const nextParams = new URLSearchParams(currentUrl.search);
 
@@ -77,6 +77,13 @@ function persistReaderSelectionToUrl(
       selectedView && selectedView !== 'all' ? selectedView : null,
     );
     setOrDeleteParam(READER_SELECTION_ARTICLE_PARAM, selectedArticleId);
+
+    // 只携带当前视图的筛选。显式关闭未读筛选也要保留，以覆盖接收方的默认偏好。
+    const explicitUnread = showUnreadOnly || typeof unreadOnlyByView[selectedView] === 'boolean'
+      || (readReaderSelectionFromUrl().selectedView === selectedView && nextParams.has('unreadOnly'));
+    setOrDeleteParam('unreadOnly', shouldUseDefaultUnreadOnly(selectedView) && explicitUnread
+      ? String(showUnreadOnly) : null);
+    setOrDeleteParam('includeFiltered', state.showFilteredByFeedId[selectedView] === true ? 'true' : null);
 
     const nextSearch = nextParams.toString();
     const nextUrl = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
@@ -142,6 +149,11 @@ function resolveUnreadOnlyForView(
   unreadOnlyByView: Record<string, boolean>,
 ): boolean {
   if (!shouldUseDefaultUnreadOnly(view)) return false;
+  // 链接只覆盖本次阅读，不写入其他用户或其他订阅源的本地偏好。
+  if (typeof window !== 'undefined' && readReaderSelectionFromUrl().selectedView === view) {
+    const value = new URLSearchParams(window.location.search).get('unreadOnly');
+    if (value === 'true' || value === 'false') return value === 'true';
+  }
   const persisted = unreadOnlyByView[view];
   if (typeof persisted === 'boolean') return persisted;
   return useSettingsStore.getState().persistedSettings.general.defaultUnreadOnlyInAll;
@@ -160,6 +172,7 @@ interface AppState {
   showUnreadOnly: boolean;
   unreadOnlyByView: Record<string, boolean>;
   snapshotLoading: boolean;
+  snapshotFailed: boolean;
   newArticlesAvailable: boolean;
   newArticlesLoading: boolean;
   articleListNextCursor: string | null;
@@ -633,6 +646,7 @@ const ADD_FEED_SNAPSHOT_POLL_INTERVAL_MS = 750;
 // Tracks how the next selected view/article URL sync should write browser history.
 let pendingReaderSelectionHistoryMode: ReaderSelectionHistoryMode = 'replace';
 const INITIAL_ARTICLE_LIST_SESSION = {
+  snapshotFailed: false,
   newArticlesAvailable: false,
   newArticlesLoading: false,
   articleListNextCursor: null as string | null,
@@ -815,7 +829,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Keep article detail independent from paged list snapshots so the reader pane stays stable.
   articleDetailCache: {},
   articleSnapshotCache: {},
-  showFilteredByFeedId: {},
+  showFilteredByFeedId: typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('includeFiltered') === 'true'
+    ? { [initialReaderSelection.selectedView]: true } : {},
   selectedView: initialReaderSelection.selectedView,
   selectedArticleId: initialReaderSelection.selectedArticleId,
   sidebarCollapsed: false,
@@ -904,6 +920,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
+    persistReaderSelectionToUrl(get(), 'replace');
     const view = get().selectedView;
     if (!shouldUseDefaultUnreadOnly(view)) {
       return;
@@ -1017,6 +1034,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set(preserveArticles ? { newArticlesLoading: true, articleListLoadingMore: false } : {
         newArticlesLoading: false,
         snapshotLoading: true,
+        snapshotFailed: false,
         articleListInitialLoading: true,
         articleListLoadingMore: false,
         articleListLoadMoreError: false,
@@ -1096,6 +1114,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           articleDetailCache: synchronized.articleDetailCache,
           articleSnapshotCache,
           snapshotLoading: isVisibleView ? false : state.snapshotLoading,
+          snapshotFailed: isVisibleView ? false : state.snapshotFailed,
           newArticlesAvailable: isVisibleView ? false : state.newArticlesAvailable,
           newArticlesLoading: isVisibleView ? false : state.newArticlesLoading,
           articleListNextCursor: isVisibleView ? nextCursor : state.articleListNextCursor,
@@ -1125,6 +1144,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (isCurrent() && get().selectedView === view) {
         set({
           snapshotLoading: false,
+          snapshotFailed: true,
           newArticlesLoading: false,
           articleListInitialLoading: false,
         });
@@ -1444,6 +1464,11 @@ async function restoreReaderSelectionFromUrl(): Promise<void> {
   const store = useAppStore.getState();
 
   store.setSelectedView(selectedView, { history: 'none' });
+  const includeFiltered = new URLSearchParams(window.location.search).get('includeFiltered') === 'true';
+  if (Boolean(store.showFilteredByFeedId[selectedView]) !== includeFiltered) {
+    queueReaderSelectionHistoryMode('none');
+    store.toggleShowFilteredForFeed(selectedView);
+  }
   await store.loadSnapshot({ view: selectedView });
   store.setSelectedArticle(selectedArticleId, { history: 'none' });
 }
@@ -1460,7 +1485,8 @@ if (typeof window !== 'undefined') {
   useAppStore.subscribe((state, previousState) => {
     if (
       state.selectedView === previousState.selectedView &&
-      state.selectedArticleId === previousState.selectedArticleId
+      state.selectedArticleId === previousState.selectedArticleId &&
+      state.showFilteredByFeedId[state.selectedView] === previousState.showFilteredByFeedId[state.selectedView]
     ) {
       pendingReaderSelectionHistoryMode = 'replace';
       return;
@@ -1468,6 +1494,6 @@ if (typeof window !== 'undefined') {
 
     const mode = pendingReaderSelectionHistoryMode;
     pendingReaderSelectionHistoryMode = 'replace';
-    persistReaderSelectionToUrl(state.selectedView, state.selectedArticleId, mode);
+    persistReaderSelectionToUrl(state, mode);
   });
 }

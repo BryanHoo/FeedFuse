@@ -618,7 +618,7 @@ describe('FeedList manage', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: '编辑' }));
     expect(await screen.findByRole('dialog', { name: '编辑 RSS 源' })).toBeInTheDocument();
 
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://changed.example.com/rss.xml' },
     });
@@ -646,7 +646,7 @@ describe('FeedList manage', () => {
     expect(await screen.findByRole('dialog', { name: '编辑 RSS 源' })).toBeInTheDocument();
 
     expect(screen.getByLabelText('名称')).toHaveValue('My Feed');
-    expect(screen.getByLabelText('URL')).toHaveValue('https://example.com/rss.xml');
+    expect(screen.getByLabelText('RSS 地址')).toHaveValue('https://example.com/rss.xml');
     expect(screen.getByLabelText('分类')).toHaveValue('未分类');
     expect(screen.queryByRole('combobox', { name: '状态' })).not.toBeInTheDocument();
   });
@@ -1696,7 +1696,7 @@ describe('FeedList manage', () => {
     expect(await screen.findByRole('dialog', { name: '编辑 RSS 源' })).toBeInTheDocument();
 
     const saveButton = screen.getByRole('button', { name: '保存订阅源' });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://changed.example.com/rss.xml' },
     });
@@ -1717,7 +1717,7 @@ describe('FeedList manage', () => {
     expect(await screen.findByRole('dialog', { name: '编辑 RSS 源' })).toBeInTheDocument();
 
     const titleInput = screen.getByLabelText('名称');
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(titleInput, { target: { value: 'Custom Title' } });
     fireEvent.change(urlInput, {
       target: { value: 'https://changed.example.com/rss.xml' },

@@ -58,7 +58,7 @@ export default function AiDigestDialog({
         <DialogHeader>
           <DialogTitle>{isEditMode ? "编辑智能报告源" : "添加智能报告源"}</DialogTitle>
           <DialogDescription>
-            选择要分析的来源与重复时间。系统会按提示词筛选相关更新，并生成新的智能报告。
+            按设定的间隔，从所选来源生成报告。
           </DialogDescription>
         </DialogHeader>
 

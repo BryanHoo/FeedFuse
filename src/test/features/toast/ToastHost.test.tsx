@@ -62,7 +62,7 @@ describe('ToastHost', () => {
     });
   });
 
-  it('uses tinted semantic backgrounds and high-contrast icon chips for each tone', async () => {
+  it('uses semantic borders and high-contrast icon chips for each tone', async () => {
     toastStore.getState().reset();
 
     render(<ToastHost />);
@@ -77,11 +77,8 @@ describe('ToastHost', () => {
     const infoToast = screen.getByText('信息提示').parentElement;
     const errorToast = screen.getByText('错误提示').parentElement;
 
-    expect(successToast?.className).toContain('color-mix(in_oklab,var(--color-success)_12%,white_88%)');
     expect(successToast?.className).toContain('border-success/30');
-    expect(infoToast?.className).toContain('color-mix(in_oklab,var(--color-info)_12%,white_88%)');
     expect(infoToast?.className).toContain('border-info/30');
-    expect(errorToast?.className).toContain('color-mix(in_oklab,var(--color-error)_14%,white_86%)');
     expect(errorToast?.className).toContain('border-error/34');
 
     expect(successToast?.firstElementChild?.className).toContain('bg-success/24');

@@ -618,7 +618,7 @@ describe('ArticleView ai summary', () => {
 
     const aiSummaryCard = screen.getByLabelText('AI 摘要');
     expect(aiSummaryCard.className).toContain('rounded-2xl');
-    expect(aiSummaryCard.className).toContain('border-l-primary/45');
+    expect(aiSummaryCard.className).not.toContain('border-l-');
     expect(aiSummaryCard.className).not.toContain('shadow-');
     expect(aiSummaryCard.className).toContain(
       'bg-[color-mix(in_oklab,var(--color-primary)_6%,var(--color-background)_94%)]',

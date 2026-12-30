@@ -77,6 +77,7 @@ describe('SettingsCenterModal', () => {
   let lastSettingsPutBodyText: string | null = null;
 
   beforeEach(() => {
+    window.history.replaceState({}, '', '/');
     let remoteSettings = structuredClone(defaultPersistedSettings);
     let remoteHasApiKey = false;
     let remoteHasTranslationApiKey = false;
@@ -394,7 +395,7 @@ describe('SettingsCenterModal', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    expect(await screen.findByRole('dialog', { name: '编辑当前账号' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '编辑当前账号' })).toBeInTheDocument();
     expect(screen.getByLabelText('当前密码')).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.getByLabelText('新密码')).toBeInTheDocument();
 
@@ -405,8 +406,9 @@ describe('SettingsCenterModal', () => {
         return url.includes('/api/auth/logout') && method === 'POST';
       }).length;
 
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     fireEvent.click(logoutButton);
-    expect(screen.getByText('确认退出登录')).toBeInTheDocument();
+    expect(screen.getByText('确认退出登录？')).toBeInTheDocument();
     expect(countLogoutCalls()).toBe(0);
   });
 
@@ -424,8 +426,8 @@ describe('SettingsCenterModal', () => {
     fireEvent.click(screen.getByTestId('settings-section-tab-fever'));
 
     expect(await screen.findByRole('button', { name: '添加 Fever 服务' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('fever 地址')).not.toBeInTheDocument();
-    expect(screen.getByText('暂无 Fever 服务，点击右上角按钮添加。')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Fever 地址')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '添加 Fever 服务' })).toBeEnabled();
   });
 
   it('does not show removed sidebar-collapsed and rss-fulltext settings items', async () => {
@@ -553,6 +555,17 @@ describe('SettingsCenterModal', () => {
     });
 
     expect(screen.queryByTestId('settings-section-tab-categories')).not.toBeInTheDocument();
+  });
+
+  it('restores the settings section without losing the reader location', async () => {
+    resetSettingsStore();
+    window.history.replaceState({}, '', '/?view=starred&settings=rss');
+    renderWithNotifications();
+    expect(await screen.findByTestId('settings-section-tab-rss')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('settings-section-tab-ai'));
+    expect(window.location.search).toBe('?view=starred&settings=ai');
+    fireEvent.click(screen.getByLabelText('关闭设置'));
+    expect(window.location.search).toBe('?view=starred');
   });
 
   it('uses right drawer shell with sidebar tab layout', async () => {
@@ -817,7 +830,6 @@ describe('SettingsCenterModal', () => {
     allowSave = true;
     fireEvent.click(screen.getByRole('button', { name: '重试保存' }));
     await waitFor(() => expect(screen.getByText('已保存')).toBeInTheDocument());
-    expect(screen.getByText('本次设置和密钥修改均已保存。')).toBeInTheDocument();
     expect(useSettingsStore.getState().persistedSettings.general.theme).toBe('dark');
     expect(screen.queryByRole('button', { name: '重试保存' })).not.toBeInTheDocument();
 

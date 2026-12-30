@@ -119,7 +119,7 @@ describe('FeedPolicyDialogs', () => {
     expect(screen.getByRole('button', { name: '关闭全文抓取配置' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('switch', { name: '打开文章时自动抓取全文' }));
-    fireEvent.click(screen.getByRole('switch', { name: '入库时自动抓取全文' }));
+    fireEvent.click(screen.getByRole('switch', { name: '收到新文章时自动抓取全文' }));
     fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
 
     await waitFor(() => {

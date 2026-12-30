@@ -61,7 +61,7 @@ describe('GlobalSearchDialog', () => {
     expect(screen.getByText('Feed 1')).toBeInTheDocument();
     expect(document.querySelectorAll('mark')).toHaveLength(2);
     expect(document.querySelector('mark')).toHaveClass('bg-warning/30', 'font-semibold');
-    expect(screen.getByTestId('global-search-result-title-article-1')).toHaveClass('line-clamp-1');
+    expect(screen.getByTestId('global-search-result-title-article-1')).toHaveClass('line-clamp-2');
     expect(screen.getByTestId('global-search-result-excerpt-article-1')).toHaveClass('line-clamp-2');
   });
 

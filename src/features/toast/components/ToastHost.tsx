@@ -11,11 +11,11 @@ import { toastStore, type ToastTone } from '../toastStore';
 
 const toneClassByTone: Record<ToastTone, string> = {
   success:
-    'border-success/30 bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-success)_12%,white_88%),color-mix(in_oklab,var(--color-background)_82%,white_18%))] text-foreground',
+    'border-success/30 bg-card text-foreground',
   info:
-    'border-info/30 bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-info)_12%,white_88%),color-mix(in_oklab,var(--color-background)_82%,white_18%))] text-foreground',
+    'border-info/30 bg-card text-foreground',
   error:
-    'border-error/34 bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-error)_14%,white_86%),color-mix(in_oklab,var(--color-background)_82%,white_18%))] text-foreground',
+    'border-error/34 bg-card text-foreground',
 };
 
 const iconClassByTone: Record<ToastTone, string> = {

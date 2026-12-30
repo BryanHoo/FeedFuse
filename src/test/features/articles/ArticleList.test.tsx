@@ -1645,6 +1645,22 @@ describe('ArticleList', () => {
     expect(heading).toHaveAttribute('title', longTitle);
   });
 
+  it('waits for the snapshot before showing an empty feed', () => {
+    useAppStore.setState({ articles: [], snapshotLoading: true, selectedView: 'feed-1' });
+    renderWithNotifications();
+    expect(screen.getByText('正在加载文章…')).toBeInTheDocument();
+    expect(screen.queryByText('这个订阅源还没有文章')).not.toBeInTheDocument();
+    act(() => useAppStore.setState({ snapshotLoading: false }));
+  });
+
+  it('retries the active feed after a failed snapshot', () => {
+    const loadSnapshot = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ articles: [], selectedView: 'feed-1', snapshotFailed: true, loadSnapshot });
+    renderWithNotifications();
+    fireEvent.click(screen.getByRole('button', { name: '重新加载文章' }));
+    expect(loadSnapshot).toHaveBeenCalledWith({ view: 'feed-1' });
+  });
+
   it('renders empty state when the middle column has no articles', () => {
     useAppStore.setState({
       selectedView: 'feed-1',
@@ -1843,7 +1859,7 @@ describe('ArticleList', () => {
     expect(title).toBeInTheDocument();
     expect(title).toHaveClass('truncate');
     expect(screen.getByTestId('article-list-row-art-1-feed')).toHaveTextContent('Example Feed');
-    expect(screen.getByTestId('article-list-row-art-1-time')).toBeInTheDocument();
+    expect(screen.getByTestId('article-list-row-art-1-time')).toHaveTextContent(/^\d{2}:\d{2}$/);
     expect(screen.getByTestId('article-list-row-art-1-unread-dot')).toBeInTheDocument();
   });
 

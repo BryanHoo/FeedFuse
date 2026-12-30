@@ -156,7 +156,7 @@ export default function AiDigestDialogForm({
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                只会检查时间窗口内新增或更新的文章，并把所有可判断为相关的内容纳入本次智能报告。
+                仅分析本周期新增或更新的文章。
               </p>
             )}
           </div>

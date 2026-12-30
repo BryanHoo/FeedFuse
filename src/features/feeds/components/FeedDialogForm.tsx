@@ -1,6 +1,5 @@
 import type { FormEvent, RefObject } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -9,8 +8,6 @@ import type { Category } from '../../../types';
 import CreatableCategoryField from './CreatableCategoryField';
 
 interface FeedDialogFormProps {
-  badgeText: string;
-  badgeVariant: 'default' | 'secondary' | 'destructive' | 'outline';
   canSave: boolean;
   categoryInput: string;
   categoryOptions: Category[];
@@ -24,7 +21,6 @@ interface FeedDialogFormProps {
   onTitleChange: (value: string) => void;
   onUrlBlur: (value: string) => void;
   onUrlChange: (value: string) => void;
-  sectionLabel: string;
   submitError: string | null;
   submitLabel: string;
   submitting: boolean;
@@ -43,8 +39,6 @@ interface FeedDialogFormProps {
 }
 
 export default function FeedDialogForm({
-  badgeText,
-  badgeVariant,
   canSave,
   categoryInput,
   categoryOptions,
@@ -58,7 +52,6 @@ export default function FeedDialogForm({
   onTitleChange,
   onUrlBlur,
   onUrlChange,
-  sectionLabel,
   submitError,
   submitLabel,
   submitting,
@@ -89,19 +82,10 @@ export default function FeedDialogForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4" aria-busy={submitting} noValidate>
       <div className="space-y-4 border-b border-border pb-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-primary">{sectionLabel}</p>
-          </div>
-          <Badge variant={badgeVariant} className="h-7 rounded-full px-2.5 text-xs font-medium">
-            {badgeText}
-          </Badge>
-        </div>
-
         <div className="grid gap-4">
           <div className="grid gap-1.5">
-            <Label id={urlLabelId} className="text-xs">
-              URL
+            <Label id={urlLabelId} htmlFor={urlInputId} className="text-xs">
+              RSS 地址
             </Label>
             <Input
               ref={urlInputRef}
@@ -115,7 +99,7 @@ export default function FeedDialogForm({
               disabled={urlDisabled}
               onChange={(event) => onUrlChange(event.target.value)}
               onBlur={(event) => onUrlBlur(event.currentTarget.value)}
-              placeholder="例如：https://example.com/feed.xml…"
+              placeholder="例如：https://example.com/feed.xml"
               aria-labelledby={urlLabelId}
               aria-invalid={urlFieldError ? 'true' : 'false'}
               aria-describedby={urlMessageId}
@@ -125,7 +109,7 @@ export default function FeedDialogForm({
               id={urlMessageId}
               role={urlFieldError ? 'alert' : 'status'}
               aria-live={urlFieldError ? 'assertive' : 'polite'}
-              className={`mt-1 break-all text-xs ${urlFieldError ? 'text-destructive' : messageTone}`}
+              className={`min-h-4 break-all text-xs ${urlFieldError ? 'text-destructive' : messageTone}`}
             >
               {urlFieldError || validationMessage ? (
                 <span className="inline-flex items-center gap-1">
@@ -139,7 +123,7 @@ export default function FeedDialogForm({
           </div>
 
           <div className="grid gap-1.5">
-            <Label id={titleLabelId} className="text-xs">
+            <Label id={titleLabelId} htmlFor={titleInputId} className="text-xs">
               名称
             </Label>
             <Input
@@ -152,7 +136,7 @@ export default function FeedDialogForm({
               disabled={titleDisabled}
               onChange={(event) => onTitleChange(event.target.value)}
               onBlur={onTitleBlur}
-              placeholder="例如：The Verge…"
+              placeholder="例如：The Verge"
               aria-labelledby={titleLabelId}
               aria-invalid={titleFieldError ? 'true' : 'false'}
               aria-describedby={titleFieldError ? titleMessageId : undefined}
@@ -166,7 +150,7 @@ export default function FeedDialogForm({
           </div>
 
           <div className="grid gap-1.5">
-            <Label id={categoryLabelId} className="text-xs">
+            <Label id={categoryLabelId} htmlFor={categoryInputId} className="text-xs">
               分类
             </Label>
             <CreatableCategoryField
@@ -179,7 +163,7 @@ export default function FeedDialogForm({
               disabled={categoryDisabled}
             />
             <p id={categoryHintId} className="text-xs text-muted-foreground">
-              可直接输入新分类名称，保存时会自动创建并归类到该分类。
+              输入新分类名称即可创建分类。
             </p>
           </div>
         </div>

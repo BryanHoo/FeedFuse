@@ -2,24 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { SquarePen, UserPlus } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -69,10 +53,6 @@ function getUserTypeLabel(user: CurrentUser | null | undefined): string | null {
 
 function getStatusLabel(status?: CurrentUserStatus): string {
   return status === 'disabled' ? '已禁用' : '启用中';
-}
-
-function getStatusBadgeVariant(status?: CurrentUserStatus): 'destructive' | 'outline' {
-  return status === 'disabled' ? 'destructive' : 'outline';
 }
 
 function buildEditUserForm(user: CurrentUser): UserFormState {
@@ -143,7 +123,7 @@ export default function SecuritySettingsPanel() {
     }
 
     startUsersTransition(() => {
-      void listUsers({ notifyOnError: false })
+      return listUsers({ notifyOnError: false })
         .then((items) => {
           setUsers(items);
           setIsUsersError(false);
@@ -162,7 +142,7 @@ export default function SecuritySettingsPanel() {
   }, [currentUser?.id, currentUser?.role]);
 
   const resetSecurityForm = () => {
-    // 保存成功或关闭弹窗后清空全部密码，避免敏感输入留在下一次编辑中。
+    // 保存成功或关闭编辑区后清空全部密码，避免敏感输入留在下一次编辑中。
     setCurrentPassword('');
     setNextPassword('');
     setConfirmPassword('');
@@ -202,7 +182,7 @@ export default function SecuritySettingsPanel() {
   const openEditUserDialog = (user: CurrentUser) => {
     setDialogMode('edit-user');
     setEditingUserId(user.id);
-    // 管理员表格只承载信息展示，所有可编辑数据进入弹窗统一处理。
+    // 编辑副本与用户列表分开，取消时不修改列表。
     setUserForm(buildEditUserForm(user));
     resetUsersFeedback();
   };
@@ -249,7 +229,7 @@ export default function SecuritySettingsPanel() {
     setIsSecurityError(false);
 
     startCurrentUserTransition(() => {
-      void updateCurrentUserProfile(
+      return updateCurrentUserProfile(
         {
           username: normalizedUsername,
           // 仅改密时提交当前密码，并保留用户输入的前后空格供后端验证。
@@ -277,15 +257,13 @@ export default function SecuritySettingsPanel() {
   const handleLogout = () => {
     setSecurityMessage('');
 
-    startLogoutTransition(() => {
-      void (async () => {
-        try {
-          await logout({ notifyOnError: false, redirectOnUnauthorized: false });
-        } finally {
-          clearCurrentUser();
-          window.location.assign('/login');
-        }
-      })();
+    startLogoutTransition(async () => {
+      try {
+        await logout({ notifyOnError: false, redirectOnUnauthorized: false });
+      } finally {
+        clearCurrentUser();
+        window.location.assign('/login');
+      }
     });
   };
 
@@ -300,7 +278,7 @@ export default function SecuritySettingsPanel() {
     }
 
     startUsersTransition(() => {
-      void createUser(
+      return createUser(
         {
           username: userForm.username.trim(),
           password: userForm.password,
@@ -346,7 +324,7 @@ export default function SecuritySettingsPanel() {
     };
 
     startUsersTransition(() => {
-      void updateUser(editingUser.id, patch, { notifyOnError: false })
+      return updateUser(editingUser.id, patch, { notifyOnError: false })
         .then((updated) => {
           setUsers((items) => items.map((item) => (item.id === updated.id ? updated : item)));
           if (updated.id === currentUser?.id && currentUser) {
@@ -370,7 +348,7 @@ export default function SecuritySettingsPanel() {
     setIsUsersError(false);
 
     startDeleteTransition(() => {
-      void deleteUser(deletingUser.id, { notifyOnError: false })
+      return deleteUser(deletingUser.id, { notifyOnError: false })
         .then(() => {
           setUsers((items) => items.filter((item) => item.id !== deletingUser.id));
           setDeletingUser(null);
@@ -384,8 +362,8 @@ export default function SecuritySettingsPanel() {
 
   return (
     <>
-      <section className="space-y-5">
-        <div className="rounded-lg border border-border bg-background p-4">
+      <section hidden={dialogMode !== null} className="space-y-5">
+        <div>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2">
               <p className="text-sm font-medium text-foreground">当前账号</p>
@@ -393,30 +371,26 @@ export default function SecuritySettingsPanel() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-base font-medium text-foreground">{currentUser?.username ?? 'admin'}</p>
                   {getUserTypeLabel(currentUser) ? (
-                    <Badge variant="default">{getUserTypeLabel(currentUser)}</Badge>
+                    <span>{getUserTypeLabel(currentUser)}</span>
                   ) : null}
-                  <Badge variant="secondary">{getRoleLabel(currentUser?.role)}</Badge>
-                  <Badge variant={getStatusBadgeVariant(currentUser?.status)}>
-                    {getStatusLabel(currentUser?.status)}
-                  </Badge>
+                  <span>{getRoleLabel(currentUser?.role)}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" hidden={logoutConfirmOpen}>
               <Button
                 type="button"
                 variant="secondary"
                 data-testid="security-current-user-edit-button"
                 onClick={openCurrentUserDialog}
               >
-                <SquarePen className="mr-2 h-4 w-4" />
+                <SquarePen className="h-4 w-4" />
                 编辑
               </Button>
               <Button
                 type="button"
-                variant="destructive"
-                size="compact"
+                variant="outline"
                 onClick={() => setLogoutConfirmOpen(true)}
                 disabled={isLogoutPending}
               >
@@ -424,10 +398,21 @@ export default function SecuritySettingsPanel() {
               </Button>
             </div>
           </div>
+          {logoutConfirmOpen && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <p className="mr-auto">确认退出登录？</p>
+              <Button autoFocus variant="outline" disabled={isLogoutPending} onClick={() => setLogoutConfirmOpen(false)}>
+                取消
+              </Button>
+              <Button disabled={isLogoutPending} onClick={handleLogout}>
+                {isLogoutPending ? '退出中…' : '确认退出'}
+              </Button>
+            </div>
+          )}
         </div>
 
         {isAdmin ? (
-          <div className="rounded-lg border border-border bg-background p-4">
+          <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm font-medium text-foreground">用户管理</p>
               <Button
@@ -436,38 +421,38 @@ export default function SecuritySettingsPanel() {
                 data-testid="security-create-user-button"
                 onClick={openCreateUserDialog}
               >
-                <UserPlus className="mr-2 h-4 w-4" />
+                <UserPlus className="h-4 w-4" />
                 新增用户
               </Button>
             </div>
 
-            <div className="mt-4 overflow-x-auto rounded-md border border-border">
+            <div className="mt-3 overflow-x-auto">
               <table className="min-w-full divide-y divide-border text-sm">
                 <thead className="bg-muted/40">
                   <tr>
-                    <th className="px-4 py-3 text-left font-medium text-muted-foreground">用户名</th>
-                    <th className="px-4 py-3 text-left font-medium text-muted-foreground">角色</th>
-                    <th className="px-4 py-3 text-left font-medium text-muted-foreground">状态</th>
-                    <th className="px-4 py-3 text-right font-medium text-muted-foreground">操作</th>
+                    <th className="px-2 py-3 sm:px-4 text-left font-medium text-muted-foreground">用户名</th>
+                    <th className="px-2 py-3 sm:px-4 text-left font-medium text-muted-foreground">角色</th>
+                    <th className="px-2 py-3 sm:px-4 text-left font-medium text-muted-foreground">状态</th>
+                    <th className="px-2 py-3 sm:px-4 text-right font-medium text-muted-foreground">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {managedUsers.length > 0 ? (
                     managedUsers.map((user) => (
                       <tr key={user.id} className="bg-background">
-                        <td className="px-4 py-3 font-medium text-foreground">{user.username ?? `#${user.id}`}</td>
-                        <td className="px-4 py-3">
-                          <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                        <td className="break-all px-2 py-3 font-medium text-foreground sm:px-4">{user.username ?? `#${user.id}`}</td>
+                        <td className="px-2 py-3 sm:px-4">
+                          <span>
                             {getRoleLabel(user.role)}
-                          </Badge>
+                          </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <Badge variant={getStatusBadgeVariant(user.status)}>
+                        <td className="px-2 py-3 sm:px-4">
+                          <span className={user.status === 'disabled' ? 'text-destructive' : undefined}>
                             {getStatusLabel(user.status)}
-                          </Badge>
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                        <td className="px-2 py-3 sm:px-4 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             <Button
                               type="button"
                               size="compact"
@@ -481,7 +466,8 @@ export default function SecuritySettingsPanel() {
                               <Button
                                 type="button"
                                 size="compact"
-                                variant="destructive"
+                                variant="outline"
+                                className="text-destructive"
                                 data-testid={`security-user-delete-${user.id}`}
                                 onClick={() => openDeleteDialog(user)}
                               >
@@ -498,7 +484,7 @@ export default function SecuritySettingsPanel() {
                         colSpan={4}
                         className="px-4 py-10 text-center text-sm text-muted-foreground"
                       >
-                        暂无用户
+                        {isUsersPending ? '正在加载用户…' : isUsersError ? null : '暂无用户'}
                       </td>
                     </tr>
                   )}
@@ -506,8 +492,19 @@ export default function SecuritySettingsPanel() {
               </table>
             </div>
 
+            {deletingUser && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <p className="mr-auto break-all">删除「{deletingUser.username}」及其关联数据？此操作无法恢复。</p>
+                <Button autoFocus variant="outline" disabled={isDeletePending} onClick={closeDeleteDialog}>
+                  取消
+                </Button>
+                <Button variant="destructive" disabled={isDeletePending} onClick={submitDeleteUser}>
+                  {isDeletePending ? '删除中…' : '删除'}
+                </Button>
+              </div>
+            )}
             {usersMessage ? (
-              <p className={isUsersError ? 'mt-3 text-sm text-red-600' : 'mt-3 text-sm text-muted-foreground'}>
+              <p className={isUsersError ? 'mt-3 text-sm text-destructive' : 'mt-3 text-sm text-muted-foreground'}>
                 {usersMessage}
               </p>
             ) : null}
@@ -515,31 +512,18 @@ export default function SecuritySettingsPanel() {
         ) : null}
       </section>
 
-      <Dialog
-        open={dialogMode === 'current-user'}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeEditorDialog();
-          }
-        }}
-      >
-        <DialogContent
-          className="max-w-xl"
-          closeLabel="关闭当前账号编辑弹窗"
-          aria-describedby={undefined}
-        >
-          <DialogHeader>
-            <DialogTitle>编辑当前账号</DialogTitle>
-          </DialogHeader>
+      {dialogMode === 'current-user' && (
+        <section aria-labelledby="settings-editor-title" className="space-y-4">
+          <h3 id="settings-editor-title" className="text-base font-semibold">编辑当前账号</h3>
 
           <div className="grid gap-4">
             <div className="space-y-2">
               <Label htmlFor="settings-current-username">用户名</Label>
               <Input
+                autoFocus
                 id="settings-current-username"
                 value={currentUsername}
                 onChange={(event) => setCurrentUsername(event.target.value)}
-                placeholder="输入用户名"
                 autoComplete="username"
               />
             </div>
@@ -581,54 +565,40 @@ export default function SecuritySettingsPanel() {
                 aria-labelledby={confirmPasswordLabelId}
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="再次输入新密码"
               />
             </div>
           </div>
 
-          <DialogFooter className="items-center gap-3">
+          <DialogFooter className="gap-3 sm:items-center">
             {securityMessage ? (
-              <p className={isSecurityError ? 'text-sm text-red-600' : 'text-sm text-muted-foreground'}>
+              <p className={isSecurityError ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
                 {securityMessage}
               </p>
             ) : null}
-            <Button type="button" variant="secondary" onClick={closeEditorDialog}>
+            <Button type="button" variant="outline" onClick={closeEditorDialog}>
               关闭
             </Button>
             <Button type="button" onClick={submitCurrentUserProfile} disabled={isCurrentUserPending}>
               {isCurrentUserPending ? '保存中…' : '保存'}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </section>
+      )}
 
-      <Dialog
-        open={isUserEditorOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeEditorDialog();
-          }
-        }}
-      >
-        <DialogContent
-          className="max-w-xl"
-          closeLabel="关闭用户编辑弹窗"
-          aria-describedby={undefined}
-        >
-          <DialogHeader>
-            <DialogTitle>{dialogMode === 'create-user' ? '新增用户' : '编辑用户'}</DialogTitle>
-          </DialogHeader>
+      {isUserEditorOpen && (
+        <section aria-labelledby="settings-editor-title" className="space-y-4">
+          <h3 id="settings-editor-title" className="text-base font-semibold">{dialogMode === 'create-user' ? '新增用户' : '编辑用户'}</h3>
 
           <div className="grid gap-4">
             <div className="space-y-2">
               <Label htmlFor="security-user-form-username">用户名</Label>
               <Input
+                autoFocus
                 id="security-user-form-username"
                 value={userForm.username}
                 onChange={(event) =>
                   setUserForm((current) => ({ ...current, username: event.target.value }))
                 }
-                placeholder="输入用户名"
                 autoComplete="off"
               />
             </div>
@@ -694,12 +664,12 @@ export default function SecuritySettingsPanel() {
             </div>
 
             {isUsersError && usersMessage ? (
-              <p className="text-sm text-red-600">{usersMessage}</p>
+              <p className="text-sm text-destructive">{usersMessage}</p>
             ) : null}
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={closeEditorDialog}>
+            <Button type="button" variant="outline" onClick={closeEditorDialog}>
               取消
             </Button>
             <Button
@@ -710,70 +680,8 @@ export default function SecuritySettingsPanel() {
               {isUsersPending ? '保存中…' : '保存'}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog
-        open={Boolean(deletingUser)}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeDeleteDialog();
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除用户</AlertDialogTitle>
-            <AlertDialogDescription>
-              删除后会移除该用户及其关联数据，且无法恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletePending}>取消</AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isDeletePending}
-              onClick={submitDeleteUser}
-            >
-              {isDeletePending ? '删除中…' : '删除'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={logoutConfirmOpen}
-        onOpenChange={(open) => {
-          if (isLogoutPending) {
-            return;
-          }
-          setLogoutConfirmOpen(open);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认退出登录</AlertDialogTitle>
-            <AlertDialogDescription>
-              退出后将结束当前会话，并返回登录页面。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLogoutPending}>取消</AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isLogoutPending}
-              onClick={() => {
-                setLogoutConfirmOpen(false);
-                handleLogout();
-              }}
-            >
-              {isLogoutPending ? '退出中…' : '确认退出'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        </section>
+      )}
     </>
   );
 }

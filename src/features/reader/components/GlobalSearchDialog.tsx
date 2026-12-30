@@ -145,16 +145,14 @@ export default function GlobalSearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         closeLabel="关闭全局搜索"
-        className="flex max-h-[min(80vh,48rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0"
+        className="top-[10dvh] flex max-h-[min(80dvh,48rem)] translate-y-0 max-w-2xl flex-col gap-0 overflow-hidden p-0"
       >
-        <DialogHeader className="border-b border-border/70 px-5 pb-4 pt-5">
+        <DialogHeader className="px-5 pt-5">
           <DialogTitle>全局搜索</DialogTitle>
-          <DialogDescription>
-            按标题、摘要和正文搜索文章，点击结果后会自动定位到对应 RSS 源与文章。
-          </DialogDescription>
+          <DialogDescription className="sr-only">搜索所有订阅源的标题、摘要和正文</DialogDescription>
         </DialogHeader>
 
-        <div className="border-b border-border/60 px-5 py-4">
+        <div className="px-5 py-4">
           <span id={searchInputLabelId} className="sr-only">
             搜索文章
           </span>
@@ -170,7 +168,7 @@ export default function GlobalSearchDialog({
                 setQuery(nextQuery);
                 scheduleSearch(nextQuery);
               }}
-              placeholder="输入关键字搜索文章"
+              placeholder="搜索标题、摘要和正文"
               autoComplete="off"
               className="h-11 pl-9 pr-10"
             />
@@ -180,21 +178,17 @@ export default function GlobalSearchDialog({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-          {!trimmedQuery ? (
-            <div className="flex min-h-48 items-center justify-center px-6 text-center text-sm text-muted-foreground">
-              输入关键字后即可跨 RSS 源搜索文章。
-            </div>
-          ) : errorMessage ? (
+        <div hidden={!trimmedQuery} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {errorMessage ? (
             <div className="flex min-h-48 items-center justify-center px-6 text-center text-sm text-muted-foreground">
               {errorMessage}
             </div>
           ) : !loading && results.length === 0 ? (
             <div className="flex min-h-48 items-center justify-center px-6 text-center text-sm text-muted-foreground">
-              没有找到匹配文章，试试更短的关键词或更常见的表达。
+              未找到文章，请缩短关键词再试。
             </div>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border">
               {results.map((result) => {
                 const publishedLabel = result.publishedAt
                   ? formatRelativeTime(result.publishedAt, new Date())
@@ -207,7 +201,7 @@ export default function GlobalSearchDialog({
                       type="button"
                       variant="ghost"
                       className={cn(
-                        'h-auto min-w-0 w-full items-start justify-start whitespace-normal rounded-xl border border-border/65 bg-background px-4 py-3 text-left hover:bg-muted/45',
+                        'h-auto min-w-0 w-full items-start justify-start whitespace-normal cursor-pointer rounded-md px-3 py-3 text-left hover:bg-muted/45',
                         selecting && 'cursor-wait opacity-80',
                       )}
                       disabled={selectingArticleId !== null}
@@ -234,12 +228,11 @@ export default function GlobalSearchDialog({
                             <HighlightedInlineText
                               text={result.title}
                               query={trimmedQuery}
-                              className="block line-clamp-1 break-words text-sm font-semibold leading-5 text-foreground"
+                              className="block line-clamp-2 break-words text-sm font-medium leading-5 text-foreground"
                               dataTestId={`global-search-result-title-${result.id}`}
                             />
                             <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <span className="truncate">{result.feedTitle}</span>
-                              <span aria-hidden="true">·</span>
                               <span>{publishedLabel}</span>
                             </div>
                           </div>
@@ -248,7 +241,7 @@ export default function GlobalSearchDialog({
                           ) : null}
                         </div>
                         <HighlightedInlineText
-                          text={result.excerpt || result.summary || '暂无摘要'}
+                          text={result.excerpt || result.summary || ''}
                           query={trimmedQuery}
                           className="block line-clamp-2 break-words text-sm leading-6 text-muted-foreground"
                           dataTestId={`global-search-result-excerpt-${result.id}`}

@@ -67,7 +67,7 @@ describe('SecuritySettingsPanel', () => {
     });
   });
 
-  it('opens current account dialog for unified profile editing', async () => {
+  it('opens current account editor for unified profile editing', async () => {
     render(<SecuritySettingsPanel />);
 
     expect(screen.queryByLabelText('当前密码')).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     expect(within(dialog).getByLabelText('用户名')).toHaveValue('admin');
     expect(within(dialog).getByLabelText('当前密码')).toHaveAttribute('autocomplete', 'current-password');
     expect(within(dialog).getByLabelText('新密码')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     fireEvent.change(within(dialog).getByLabelText('用户名'), { target: { value: 'renamed-admin' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
 
@@ -105,7 +105,7 @@ describe('SecuritySettingsPanel', () => {
     });
   });
 
-  it('shows duplicate username error in current account dialog', async () => {
+  it('shows duplicate username error in current account editor', async () => {
     updateCurrentUserProfileMock.mockRejectedValueOnce(
       new ApiError('用户名已存在', 'conflict', { username: 'duplicate' }),
     );
@@ -114,7 +114,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     fireEvent.change(within(dialog).getByLabelText('用户名'), { target: { value: 'member' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
 
@@ -126,7 +126,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     fireEvent.change(within(dialog).getByLabelText('用户名'), { target: { value: 'renamed-admin' } });
     fireEvent.change(within(dialog).getByLabelText('当前密码'), {
       target: { value: '  old-password-123  ' },
@@ -156,7 +156,7 @@ describe('SecuritySettingsPanel', () => {
   it('requires current password only when changing the password', async () => {
     render(<SecuritySettingsPanel />);
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     fireEvent.change(within(dialog).getByLabelText('新密码'), { target: { value: 'new-password-123' } });
     fireEvent.change(within(dialog).getByLabelText('确认新密码'), { target: { value: 'new-password-123' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
@@ -169,7 +169,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-current-user-edit-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑当前账号' });
+    const dialog = await screen.findByRole('region', { name: '编辑当前账号' });
     fireEvent.change(within(dialog).getByLabelText('新密码'), {
       target: { value: 'new-password-123' },
     });
@@ -197,7 +197,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(screen.getByTestId('security-user-edit-2'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑用户' });
+    const dialog = await screen.findByRole('region', { name: '编辑用户' });
     expect(within(dialog).getByLabelText('用户名')).toHaveValue('member');
     expect(within(dialog).getByLabelText('角色')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('状态')).toBeInTheDocument();
@@ -205,12 +205,12 @@ describe('SecuritySettingsPanel', () => {
     expect(within(dialog).queryByText('所有新增和编辑用户信息都在弹窗中完成，面板外只保留信息展示。')).not.toBeInTheDocument();
   });
 
-  it('shows delete action only for initial admin and deletes non-initial users through confirm dialog', async () => {
+  it('shows delete action only for initial admin and deletes non-initial users through inline confirmation', async () => {
     render(<SecuritySettingsPanel />);
 
     fireEvent.click(await screen.findByTestId('security-user-delete-2'));
 
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('alert');
     fireEvent.click(within(dialog).getByRole('button', { name: '删除' }));
 
     await waitFor(() => {
@@ -256,7 +256,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(await screen.findByTestId('security-create-user-button'));
 
-    const dialog = await screen.findByRole('dialog', { name: '新增用户' });
+    const dialog = await screen.findByRole('region', { name: '新增用户' });
     const fields = within(dialog).getAllByText(/^(用户名|新密码|角色|状态)$/);
     expect(fields.map((field) => field.textContent)).toEqual(['用户名', '新密码', '角色', '状态']);
     fireEvent.change(within(dialog).getByLabelText('用户名'), { target: { value: 'new-user' } });
@@ -276,7 +276,7 @@ describe('SecuritySettingsPanel', () => {
 
     fireEvent.click(await screen.findByTestId('security-user-edit-2'));
 
-    const dialog = await screen.findByRole('dialog', { name: '编辑用户' });
+    const dialog = await screen.findByRole('region', { name: '编辑用户' });
     fireEvent.change(within(dialog).getByLabelText('用户名'), { target: { value: 'member-next' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
 

@@ -89,6 +89,11 @@ describe('ArticleView title link', () => {
     vi.mocked(apiClient.getArticleTasks).mockResolvedValue(idleTasks);
   });
 
+  it('does not ask the reader to select an article from an empty list', () => {
+    render(<ArticleView />);
+    expect(screen.queryByText('选择文章开始阅读')).not.toBeInTheDocument();
+  });
+
   it('removes the 原文 action and makes article title open original link', async () => {
     useAppStore.setState({
       feeds: [
@@ -281,9 +286,9 @@ describe('ArticleView title link', () => {
     });
 
     const articleContentShell = screen.getByTestId('article-content-shell');
-    expect(articleContentShell).toHaveClass('px-8');
+    expect(articleContentShell).toHaveClass('px-5');
     expect(articleContentShell).toHaveClass('lg:pl-12');
-    expect(articleContentShell).toHaveClass('lg:pr-8');
+    expect(articleContentShell).toHaveClass('sm:px-8');
     expect(articleContentShell).toHaveClass('w-full');
     expect(articleContentShell).not.toHaveClass('max-w-3xl');
   });

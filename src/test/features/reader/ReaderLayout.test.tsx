@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+
+beforeEach(() => {
+  window.history.replaceState({}, '', '/');
+});
 
 vi.mock('../../../features/articles/components/ArticleView', () => ({
   dispatchReaderArticleCommand: vi.fn(),
@@ -440,7 +444,7 @@ describe('ReaderLayout', () => {
     renderWithNotifications();
 
     expect(screen.queryByText('正在阅读')).not.toBeInTheDocument();
-    expect(screen.getByText('Selected Article')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '全部文章' })).toBeInTheDocument();
     expect(screen.getByLabelText('打开全局搜索')).toBeInTheDocument();
     expect(screen.getByLabelText('打开设置')).toBeInTheDocument();
     expect(screen.getByLabelText('返回文章列表')).toBeInTheDocument();

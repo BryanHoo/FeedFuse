@@ -1,8 +1,9 @@
 import dynamic from 'next/dynamic';
-import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, FileText, FolderTree, Languages, Newspaper, PencilLine, Plus, Power, Sparkles, Star, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, FileText, FolderTree, Languages, Newspaper, PencilLine, Plus, Power, Rss, ScrollText, Star, Trash2 } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useState } from 'react';
 import { useAppStore } from '../../../store/appStore';
 import type { ViewType } from '../../../types';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -32,6 +33,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { deleteCategory, patchCategory, reorderCategories } from '@/lib/api/apiClient';
 import {
+  READER_FEED_DRAWER_SHEET_CLASS_NAME,
   READER_PANE_ACTIVE_ITEM_CLASS_NAME,
   READER_PANE_HOVER_BACKGROUND_CLASS_NAME,
 } from '@/lib/ui/designSystem';
@@ -67,12 +69,12 @@ const RenameCategoryDialog = dynamic(() => import('./RenameCategoryDialog'), {
 
 
 interface FeedListProps {
-  reserveCloseButtonSpace?: boolean;
+  onCloseDrawer?: () => void;
   initialSelectedView?: ViewType;
 }
 
 export default function FeedList({
-  reserveCloseButtonSpace = false,
+  onCloseDrawer,
   initialSelectedView,
 }: FeedListProps) {
   const appCategories = useAppStore((state) => state.categories);
@@ -120,7 +122,7 @@ export default function FeedList({
   const smartViews = [
     { id: 'all', name: '全部文章', Icon: Newspaper, unreadCount: allArticlesUnreadCount },
     { id: 'starred', name: '收藏文章', Icon: Star, unreadCount: starredArticleCount },
-    { id: AI_DIGEST_VIEW_ID, name: '智能报告', Icon: Sparkles, unreadCount: aiDigestUnreadCount },
+    { id: AI_DIGEST_VIEW_ID, name: '智能报告', Icon: ScrollText, unreadCount: aiDigestUnreadCount },
   ] as const;
 
   const openAddFeedModal = () => setAddFeedOpen(true);
@@ -341,14 +343,13 @@ export default function FeedList({
     }
   };
 
-  return (
-    <>
-      <div className="flex h-full flex-col dark:bg-[linear-gradient(180deg,rgba(14,14,18,0.34),rgba(8,8,10,0))]">
+  const navigation = (
+      <div className="flex h-full flex-col">
         <div
           data-testid="feed-list-header"
           className={cn(
             'flex h-12 items-center justify-between border-b border-transparent px-4 dark:border-white/[0.04]',
-            reserveCloseButtonSpace && 'pr-16',
+            onCloseDrawer && 'pr-16',
           )}
         >
           <h1 className="flex items-center gap-2">
@@ -359,7 +360,7 @@ export default function FeedList({
               height={28}
               className="h-7 w-7 shrink-0"
             />
-            <span className="text-[15px] font-semibold leading-none tracking-tight dark:bg-gradient-to-b dark:from-white dark:via-white/95 dark:to-white/72 dark:bg-clip-text dark:text-transparent">
+            <span className="text-[15px] font-semibold leading-none tracking-tight">
               FeedFuse
             </span>
           </h1>
@@ -433,7 +434,7 @@ export default function FeedList({
                   variant="secondary"
                   aria-hidden="true"
                   className={cn(
-                    'h-5 min-w-6 shrink-0 justify-center px-1.5 text-[10px] font-semibold tabular-nums',
+                    'h-5 min-w-6 shrink-0 justify-center px-1.5 text-xs font-semibold tabular-nums',
                     LEFT_RAIL_UNREAD_BADGE_CLASS_NAME,
                   )}
                 >
@@ -548,9 +549,7 @@ export default function FeedList({
                                 isFeedErrored && 'text-destructive',
                               )}
                             >
-                              <span aria-hidden="true" className="text-[11px] leading-none">
-                                📰
-                              </span>
+                              <Rss aria-hidden="true" className="size-4" />
                               {feed.icon ? (
                                 <img
                                   src={feed.icon}
@@ -570,7 +569,7 @@ export default function FeedList({
                             </span>
                             <span className="truncate font-medium">{feed.title}</span>
                             {feed.provider === 'fever' ? (
-                              <Badge variant="outline" className="h-5 shrink-0 rounded-full px-2 text-[10px]">
+                              <Badge variant="outline" className="h-5 shrink-0 rounded-full px-2 text-xs">
                                 Fever
                               </Badge>
                             ) : null}
@@ -583,7 +582,7 @@ export default function FeedList({
                               <Badge
                                 variant="secondary"
                                 className={cn(
-                                  'h-5 min-w-6 justify-center px-1.5 text-[10px] font-semibold tabular-nums',
+                                  'h-5 min-w-6 justify-center px-1.5 text-xs font-semibold tabular-nums',
                                   LEFT_RAIL_UNREAD_BADGE_CLASS_NAME,
                                 )}
                               >
@@ -716,7 +715,7 @@ export default function FeedList({
                                     }}
                                   >
                                     <ContextMenuItemIcon aria-hidden="true">
-                                      <Sparkles className="h-3.5 w-3.5" />
+                                      <ScrollText className="h-3.5 w-3.5" />
                                     </ContextMenuItemIcon>
                                     <ContextMenuItemLabel>AI摘要配置</ContextMenuItemLabel>
                                   </ContextMenuItem>
@@ -789,6 +788,30 @@ export default function FeedList({
           })}
         </div>
       </div>
+  );
+
+  // 切换到编辑或确认操作时卸载导航抽屉，保留列表状态，避免两层焦点陷阱。
+  const dialogOpen = addFeedOpen || addAiDigestOpen || activeEditFeed || activeEditAiDigestFeed
+    || activeRenameCategory || activeFulltextPolicyFeed || activeSummaryPolicyFeed
+    || activeTranslationPolicyFeed || deleteFeedId || deleteCategoryId;
+
+  return (
+    <>
+      {onCloseDrawer ? !dialogOpen && (
+        <Sheet open onOpenChange={(open) => { if (!open) onCloseDrawer(); }}>
+          <SheetContent
+            side="left"
+            className={READER_FEED_DRAWER_SHEET_CLASS_NAME}
+            data-testid="reader-feed-drawer"
+            closeLabel="关闭订阅源列表"
+            overlayProps={{ 'data-testid': 'reader-feed-drawer-overlay' }}
+          >
+            <SheetTitle className="sr-only">导航与 RSS 源</SheetTitle>
+            <SheetDescription className="sr-only">切换视图、分类和 RSS 源</SheetDescription>
+            {navigation}
+          </SheetContent>
+        </Sheet>
+      ) : navigation}
 
       {addFeedOpen ? (
         <AddFeedDialog

@@ -1,25 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -31,7 +14,6 @@ import {
   type FeverAccountDto,
   updateFeverAccountSettings,
 } from '@/lib/api/apiClient';
-import { DIALOG_FORM_CONTENT_CLASS_NAME } from '@/lib/ui/designSystem';
 import {
   runImmediateFailure,
   runImmediateSuccess,
@@ -70,6 +52,7 @@ function buildDraftFromAccount(account: FeverAccountDto): AccountFormDraft {
 }
 
 export default function FeverAccountSettingsPanel() {
+  const [loadFailed, setLoadFailed] = useState(false);
   const [accounts, setAccounts] = useState<FeverAccountDto[]>([]);
   const [dialogMode, setDialogMode] = useState<AccountDialogMode>(null);
   const [formDraft, setFormDraft] = useState<AccountFormDraft>(DEFAULT_FORM_DRAFT);
@@ -87,10 +70,6 @@ export default function FeverAccountSettingsPanel() {
       : null;
   const dialogOpen = dialogMode !== null;
   const dialogTitle = dialogMode === 'edit' ? '编辑 Fever 服务' : '添加 Fever 服务';
-  const dialogDescription =
-    dialogMode === 'edit'
-      ? '修改服务连接、启用状态和同步间隔。'
-      : '填写连接信息后即可把远端订阅同步到本地。';
   const dialogSubmitLabel = dialogMode === 'edit' ? '保存服务设置' : '保存服务';
   const passwordPlaceholder =
     dialogMode === 'edit' ? '留空表示不修改' : '请输入 API Key';
@@ -98,6 +77,7 @@ export default function FeverAccountSettingsPanel() {
   const reloadAccounts = useCallback(async () => {
     const nextAccounts = await listFeverAccounts({ notifyOnError: false });
     setAccounts(nextAccounts);
+    setLoadFailed(false);
   }, []);
 
   const reloadCurrentSnapshot = useCallback(async () => {
@@ -107,7 +87,7 @@ export default function FeverAccountSettingsPanel() {
 
   useEffect(() => {
     // 面板打开后立即拉取远端账号，保证卡片状态与服务端一致。
-    void reloadAccounts();
+    void reloadAccounts().catch(() => setLoadFailed(true));
   }, [reloadAccounts]);
 
   const formatSyncTime = (value: string): string => {
@@ -192,6 +172,7 @@ export default function FeverAccountSettingsPanel() {
   };
 
   const handleSubmitDialog = async () => {
+    if (submittingDialog) return;
     const normalizedInterval = normalizeInterval(formDraft.autoSyncIntervalMinutes);
 
     setSubmittingDialog(true);
@@ -378,11 +359,10 @@ export default function FeverAccountSettingsPanel() {
 
   return (
     <>
-      <section className="space-y-3 rounded-lg border border-border bg-background p-4">
+      <section hidden={dialogOpen} className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <h3 className="text-sm font-medium text-foreground">Fever 服务</h3>
-            <p className="text-xs text-muted-foreground">统一管理远端服务、启用状态与同步节奏。</p>
           </div>
           <Button type="button" size="compact" onClick={openCreateDialog}>
             添加 Fever 服务
@@ -390,19 +370,20 @@ export default function FeverAccountSettingsPanel() {
         </div>
 
         <div className="grid gap-2.5">
+          {loadFailed && <p role="alert" className="text-sm text-destructive">加载 Fever 服务失败，请重新打开此页。</p>}
           {accounts.map((account) => (
             <article
               key={account.id}
-              className="w-full rounded-xl border border-border/80 bg-card/70 px-3 py-2.5 shadow-sm"
+              className="w-full rounded-xl border border-border/80 bg-card/70 px-3 py-2.5"
             >
-              <div className="flex items-stretch justify-between gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm font-semibold text-foreground">{account.username}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{account.baseUrl}</p>
+                    <p className="truncate text-xs text-muted-foreground">{account.baseUrl}</p>
                   </div>
 
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     <span>上次同步 </span>
                     <span className="text-foreground">
                       {account.lastSyncAt ? formatSyncTime(account.lastSyncAt) : '尚未同步'}
@@ -410,13 +391,13 @@ export default function FeverAccountSettingsPanel() {
                   </div>
 
                   {account.lastError ? (
-                    <div className="inline-flex max-w-full items-center rounded-md border border-destructive/20 bg-destructive/8 px-2 py-1 text-[11px] text-destructive">
+                    <div className="inline-flex max-w-full items-center rounded-md border border-destructive/20 bg-destructive/8 px-2 py-1 text-xs text-destructive">
                       {account.lastError}
                     </div>
                   ) : null}
                 </div>
 
-                <div className="flex shrink-0 flex-col items-end justify-between gap-3">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 sm:flex-col sm:items-end">
                   <Switch
                     aria-label={`${account.username} 启用状态`}
                     checked={account.enabled}
@@ -450,6 +431,7 @@ export default function FeverAccountSettingsPanel() {
                     <Button
                       type="button"
                       size="sm"
+                      variant="outline"
                       disabled={syncingAccountId === account.id}
                       onClick={() => {
                         void handleSyncAccount(account.id);
@@ -462,38 +444,30 @@ export default function FeverAccountSettingsPanel() {
               </div>
             </article>
           ))}
-
-          {accounts.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 px-3 py-4 text-sm text-muted-foreground">
-              暂无 Fever 服务，点击右上角按钮添加。
-            </div>
-          ) : null}
         </div>
+        {deleteAccountId && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+            <p className="mr-auto break-all">
+              删除「{activeDeleteAccount?.username}」及其所有 Fever 订阅源？此操作无法恢复。
+            </p>
+            <Button autoFocus variant="outline" disabled={Boolean(deletingAccountId)} onClick={() => setDeleteAccountId(null)}>
+              取消
+            </Button>
+            <Button variant="destructive" disabled={Boolean(deletingAccountId)} onClick={handleDeleteAccount}>
+              {deletingAccountId ? '删除中…' : '确认删除'}
+            </Button>
+          </div>
+        )}
       </section>
 
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          if (!open && !submittingDialog) {
-            resetDialog();
-          }
-        }}
-      >
-        <DialogContent
-          closeLabel={dialogMode === 'edit' ? '关闭编辑 Fever 服务' : '关闭添加 Fever 服务'}
-          className={DIALOG_FORM_CONTENT_CLASS_NAME}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{dialogTitle}</DialogTitle>
-            <DialogDescription>{dialogDescription}</DialogDescription>
-          </DialogHeader>
+      {dialogOpen && (
+        <section aria-labelledby="settings-editor-title" className="space-y-4">
+          <h3 id="settings-editor-title" className="text-base font-semibold">{dialogTitle}</h3>
           <div className="grid gap-4">
             <div className="space-y-2">
-              <Label htmlFor="fever-service-base-url">fever 地址</Label>
+              <Label htmlFor="fever-service-base-url">Fever 地址</Label>
               <Input
+                autoFocus
                 id="fever-service-base-url"
                 type="url"
                 value={formDraft.baseUrl}
@@ -508,7 +482,6 @@ export default function FeverAccountSettingsPanel() {
               <Input
                 id="fever-service-username"
                 value={formDraft.username}
-                placeholder="your-account"
                 onChange={(event) => {
                   updateFormDraft({ username: event.target.value });
                 }}
@@ -560,9 +533,8 @@ export default function FeverAccountSettingsPanel() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                resetDialog();
-              }}
+              disabled={submittingDialog}
+              onClick={resetDialog}
             >
               取消
             </Button>
@@ -576,41 +548,8 @@ export default function FeverAccountSettingsPanel() {
               {submittingDialog ? '保存中…' : dialogSubmitLabel}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog
-        open={Boolean(deleteAccountId)}
-        onOpenChange={(open) => {
-          if (!open && !deletingAccountId) {
-            setDeleteAccountId(null);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除 Fever 服务</AlertDialogTitle>
-            <AlertDialogDescription className="break-words">
-              {activeDeleteAccount
-                ? `确定删除 Fever 服务「${activeDeleteAccount.username}」？`
-                : '确定删除这个 Fever 服务？'}
-              删除后会删除该 Fever 服务下的所有 fever 源，并立即从左栏移除；该 Fever 服务及其 fever 源均无法恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={Boolean(deletingAccountId)}>取消</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/92"
-              onClick={(event) => {
-                event.preventDefault();
-                void handleDeleteAccount();
-              }}
-            >
-              {deletingAccountId ? '删除中…' : '确认删除'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        </section>
+      )}
     </>
   );
 }

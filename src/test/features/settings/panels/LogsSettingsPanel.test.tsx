@@ -43,9 +43,34 @@ function createLogsPage(overrides: Partial<SystemLogsPage> = {}): SystemLogsPage
 
 describe('LogsSettingsPanel', () => {
   beforeEach(() => {
+    window.history.replaceState({}, '', '/');
     getSystemLogsMock.mockReset();
     deleteSystemLogsMock.mockReset();
     vi.useRealTimers();
+  });
+
+  it('restores the log page while retaining the selected article', async () => {
+    window.history.replaceState({}, '', '/?article=7&settings=logging&logPage=2');
+    getSystemLogsMock.mockResolvedValueOnce(createLogsPage({
+      items: [{ id: '21', message: 'RSS', source: 'rss', category: 'rss', level: 'info',
+        details: null, context: {}, createdAt: '2026-03-19T10:00:00.000Z' }],
+      page: 2, total: 24, hasPreviousPage: true,
+    })).mockResolvedValue(createLogsPage());
+    const { default: LogsSettingsPanel } = await import('../../../../features/settings/panels/LogsSettingsPanel');
+    render(<LogsSettingsPanel draft={createDraft()} onChange={() => undefined} />);
+    fireEvent.click(await screen.findByRole('button', { name: '上一页' }));
+    expect(getSystemLogsMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ page: 2 }));
+    expect(window.location.search).toBe('?article=7&settings=logging');
+  });
+
+  it('recovers from a shared page that no longer exists', async () => {
+    window.history.replaceState({}, '', '/?settings=logging&logPage=9');
+    getSystemLogsMock.mockResolvedValue(createLogsPage());
+    const { default: LogsSettingsPanel } = await import('../../../../features/settings/panels/LogsSettingsPanel');
+    render(<LogsSettingsPanel draft={createDraft()} onChange={() => undefined} />);
+    await screen.findByText('暂无日志');
+    expect(getSystemLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+    expect(window.location.search).toBe('?settings=logging');
   });
 
   it('debounces keyword search and resets to page 1', async () => {
@@ -181,8 +206,8 @@ describe('LogsSettingsPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '清理' }));
-    expect(screen.getByText('确认清理日志')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '清理全部日志' }));
+    expect(screen.getByText('全部日志将被删除，且无法恢复。')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '确认清理' }));
 

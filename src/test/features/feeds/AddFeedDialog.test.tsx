@@ -269,7 +269,7 @@ describe('AddFeedDialog', () => {
     renderWithNotifications();
     await openAddFeedDialog();
 
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     expect(urlInput).toHaveFocus();
   });
 
@@ -277,10 +277,10 @@ describe('AddFeedDialog', () => {
     renderWithNotifications();
     await openAddFeedDialog();
 
-    expect(screen.getByLabelText('URL')).toBeInTheDocument();
+    expect(screen.getByLabelText('RSS 地址')).toBeInTheDocument();
     expect(screen.getByLabelText('名称')).toBeInTheDocument();
     expect(screen.getByLabelText('分类')).toBeInTheDocument();
-    expect(screen.getByText('可直接输入新分类名称，保存时会自动创建并归类到该分类。')).toBeInTheDocument();
+    expect(screen.getByText('输入新分类名称即可创建分类。')).toBeInTheDocument();
 
     expect(screen.queryByRole('combobox', { name: '打开文章时抓取全文' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: '收到新文章时自动生成摘要' })).not.toBeInTheDocument();
@@ -296,7 +296,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     const titleInput = screen.getByLabelText('名称');
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
 
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
@@ -313,7 +313,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     const titleInput = screen.getByLabelText('名称');
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
 
     fireEvent.change(titleInput, { target: { value: 'Custom Title' } });
     fireEvent.change(urlInput, {
@@ -331,7 +331,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -428,7 +428,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -453,7 +453,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -477,7 +477,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Base Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/success.xml' } });
     fireEvent.blur(urlInput);
 
@@ -503,7 +503,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -526,7 +526,7 @@ describe('AddFeedDialog', () => {
     renderWithNotifications();
     await openAddFeedDialog();
 
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -561,7 +561,7 @@ describe('AddFeedDialog', () => {
     renderWithNotifications();
     await openAddFeedDialog();
 
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/pending.xml' },
     });
@@ -569,7 +569,6 @@ describe('AddFeedDialog', () => {
     fireEvent.blur(urlInput);
 
     await waitFor(() => {
-      expect(screen.getByText('验证中')).toBeInTheDocument();
       expect(screen.getByText('正在验证链接…')).toBeInTheDocument();
     });
 
@@ -584,7 +583,7 @@ describe('AddFeedDialog', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('验证成功')).toBeInTheDocument();
+      expect(screen.getByText('链接可用，已识别为 RSS 源。')).toBeInTheDocument();
       expect(urlInput).toHaveAttribute('aria-invalid', 'false');
     });
   });
@@ -596,7 +595,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/broken.xml' },
     });
@@ -604,9 +603,8 @@ describe('AddFeedDialog', () => {
     fireEvent.blur(urlInput);
 
     await waitFor(() => {
-      expect(screen.getByText('验证失败')).toBeInTheDocument();
       expect(screen.getByText('暂时无法验证该链接，请检查后重试。')).toBeInTheDocument();
-      expect(screen.getByLabelText('URL')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('RSS 地址')).toHaveAttribute('aria-invalid', 'true');
       expect(screen.getByRole('button', { name: '添加订阅源' })).toBeDisabled();
     });
   });
@@ -636,7 +634,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Notify Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -658,7 +656,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Category Id Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -704,7 +702,7 @@ describe('AddFeedDialog', () => {
       target: { value: '新分类' },
     });
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/success.xml' } });
     fireEvent.blur(urlInput);
 
@@ -725,7 +723,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/success.xml' } });
     fireEvent.blur(urlInput);
 
@@ -752,7 +750,7 @@ describe('AddFeedDialog', () => {
       target: { value: '  科技  ' },
     });
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'My Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, { target: { value: 'https://example.com/success.xml' } });
     fireEvent.blur(urlInput);
 
@@ -796,7 +794,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Notify Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });
@@ -842,7 +840,7 @@ describe('AddFeedDialog', () => {
     await openAddFeedDialog();
 
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Notify Feed' } });
-    const urlInput = screen.getByLabelText('URL');
+    const urlInput = screen.getByLabelText('RSS 地址');
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/success.xml' },
     });

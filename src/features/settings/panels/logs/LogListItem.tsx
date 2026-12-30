@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { SystemLogItem, SystemLogLevel } from '../../../../types';
 
 interface LogListItemProps {
@@ -7,25 +7,10 @@ interface LogListItemProps {
   onToggle: () => void;
 }
 
-const logLevelTone: Record<
-  SystemLogLevel,
-  { containerClass: string; accentClass: string; metaClass: string }
-> = {
-  info: {
-    containerClass: 'border-primary/20 bg-primary/5',
-    accentClass: 'bg-primary/70',
-    metaClass: 'text-primary',
-  },
-  warning: {
-    containerClass: 'border-warning/30 bg-warning/10',
-    accentClass: 'bg-warning',
-    metaClass: 'text-warning',
-  },
-  error: {
-    containerClass: 'border-error/30 bg-error/10',
-    accentClass: 'bg-error',
-    metaClass: 'text-error',
-  },
+const levelLabels: Record<SystemLogLevel, string> = {
+  info: '信息',
+  warning: '警告',
+  error: '错误',
 };
 
 function formatLogTime(value: string): string {
@@ -46,28 +31,40 @@ function formatLogTime(value: string): string {
 }
 
 export function LogListItem({ item, expanded, onToggle }: LogListItemProps) {
-  const tone = logLevelTone[item.level];
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  const hasDetails = Boolean(item.details) || Object.keys(item.context).length > 0;
+  const summary = (
+    <span className="min-w-0 flex-1 break-words">
+      <span className="block text-sm text-foreground">{item.message}</span>
+      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className={item.level === 'error' ? 'text-destructive' : undefined}>
+          {levelLabels[item.level]}
+        </span>
+        <span>{item.category}</span>
+        {item.category !== item.source && <span>{item.source}</span>}
+        <time className="tabular-nums sm:ml-auto">{formatLogTime(item.createdAt)}</time>
+      </span>
+    </span>
+  );
 
   return (
-    <article className={cn('overflow-hidden rounded-lg border', tone.containerClass)}>
-      <button
-        type="button"
-        className="flex w-full items-start gap-3 px-4 py-3 text-left"
-        onClick={onToggle}
-        aria-expanded={expanded}
-      >
-        <span className={cn('mt-0.5 h-9 w-1 shrink-0 rounded-full', tone.accentClass)} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-foreground">{item.message}</p>
-          <p className={cn('mt-1 text-xs', tone.metaClass)}>
-            {item.level} · {item.category} · {item.source}
-          </p>
-        </div>
-        <time className="shrink-0 text-xs text-muted-foreground">{formatLogTime(item.createdAt)}</time>
-      </button>
+    <article>
+      {hasDetails ? (
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={onToggle}
+          aria-expanded={expanded}
+        >
+          {summary}
+          <Chevron aria-hidden="true" className="size-4 shrink-0" />
+        </button>
+      ) : (
+        <div className="flex p-2">{summary}</div>
+      )}
 
-      {expanded ? (
-        <div className="space-y-3 border-t border-border/60 px-4 pb-4 pt-3">
+      {hasDetails && expanded ? (
+        <div className="space-y-2 p-2">
           {item.details ? (
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/50 p-3 text-xs text-foreground/80">
               {item.details}

@@ -33,7 +33,7 @@ export function LogList({
       ) : null}
 
       {!loading && !loadError && items.length > 0 ? (
-        <div className="space-y-3">
+        <div className="divide-y divide-border">
           {items.map((item) => (
             <LogListItem
               key={item.id}

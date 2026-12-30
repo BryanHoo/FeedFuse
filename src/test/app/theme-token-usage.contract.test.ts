@@ -17,16 +17,13 @@ describe('theme token usage contract', () => {
     expect(settingsDrawerSource).toContain('text-warning');
     expect(settingsDrawerSource).toContain('text-success');
     expect(settingsDrawerSource).toContain('text-error');
-    expect(settingsDrawerSource).toContain('data-[state=active]:border-border');
+    expect(settingsDrawerSource).toContain('data-[state=active]:bg-accent');
     expect(settingsDrawerSource).not.toMatch(/\b(?:slate|gray|amber|emerald|red|blue)-/);
     expect(settingsDrawerSource).not.toContain('bg-white');
 
     expect(toastHostSource).toContain('border-success/30');
     expect(toastHostSource).toContain('border-info/30');
     expect(toastHostSource).toContain('border-error/34');
-    expect(toastHostSource).toContain('color-mix(in_oklab,var(--color-success)_12%,white_88%)');
-    expect(toastHostSource).toContain('color-mix(in_oklab,var(--color-info)_12%,white_88%)');
-    expect(toastHostSource).toContain('color-mix(in_oklab,var(--color-error)_14%,white_86%)');
     expect(toastHostSource).toContain('bg-success/24');
     expect(toastHostSource).toContain('bg-info/24');
     expect(toastHostSource).toContain('bg-error/24');

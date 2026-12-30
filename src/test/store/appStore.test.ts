@@ -2006,6 +2006,19 @@ describe('appStore api integration', () => {
     expect(useAppStore.getState().categories.some((item) => item.id === 'cat-tech')).toBe(false);
   });
 
+  it('restores shared filters without applying them to a different view', async () => {
+    window.history.replaceState({}, '', '/?view=feed-1&unreadOnly=true&includeFiltered=true');
+    vi.resetModules();
+    ({ useAppStore } = await import('../../store/appStore'));
+    useAppStore.getState().rehydrateUserScopedLocalState();
+    expect(useAppStore.getState().showUnreadOnly).toBe(true);
+    expect(useAppStore.getState().showFilteredByFeedId['feed-1']).toBe(true);
+    useAppStore.getState().toggleShowFilteredForFeed('feed-1');
+    expect(window.location.search).toBe('?view=feed-1&unreadOnly=true');
+    useAppStore.getState().setSelectedView('starred');
+    expect(window.location.search).toBe('?view=starred');
+  });
+
   it('hydrates and persists reader selection via URL query params', async () => {
     window.history.replaceState({}, '', '/?view=feed-1&article=art-1');
 

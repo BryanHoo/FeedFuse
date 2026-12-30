@@ -31,8 +31,6 @@ interface FeedDialogProps {
 }
 
 interface ValidationStateMeta {
-  badgeVariant: 'default' | 'secondary' | 'destructive' | 'outline';
-  badgeText: string;
   messageTone: string;
   icon?: LucideIcon;
   iconClassName?: string;
@@ -43,33 +41,24 @@ interface ModeMeta {
   closeLabel: string;
   dialogTitle: string;
   dialogDescription: string;
-  sectionLabel: string;
   submitLabel: string;
   submittingLabel: string;
 }
 
 const VALIDATION_STATE_META: Record<ValidationState, ValidationStateMeta> = {
   idle: {
-    badgeVariant: 'secondary',
-    badgeText: '待验证',
     messageTone: 'text-muted-foreground',
   },
   validating: {
-    badgeVariant: 'outline',
-    badgeText: '验证中',
     messageTone: 'text-muted-foreground',
     icon: Loader2,
     iconClassName: 'animate-spin',
   },
   verified: {
-    badgeVariant: 'default',
-    badgeText: '验证成功',
     messageTone: 'text-success',
     icon: CheckCircle2,
   },
   failed: {
-    badgeVariant: 'destructive',
-    badgeText: '验证失败',
     messageTone: 'text-destructive',
     icon: AlertCircle,
   },
@@ -80,8 +69,7 @@ const MODE_META: Record<FeedDialogMode, ModeMeta> = {
     actionKey: 'feed.create',
     closeLabel: '关闭添加 RSS 源',
     dialogTitle: '添加 RSS 源',
-    dialogDescription: '输入 RSS 地址后，我们会自动验证链接，并尽量补全订阅名称。',
-    sectionLabel: '订阅信息',
+    dialogDescription: '验证地址后会自动填写可识别的名称。',
     submitLabel: '添加订阅源',
     submittingLabel: '正在添加订阅源…',
   },
@@ -89,8 +77,7 @@ const MODE_META: Record<FeedDialogMode, ModeMeta> = {
     actionKey: 'feed.update',
     closeLabel: '关闭编辑 RSS 源',
     dialogTitle: '编辑 RSS 源',
-    dialogDescription: '修改订阅地址、名称或分类。保存后不会影响已有文章。',
-    sectionLabel: '订阅信息',
+    dialogDescription: '修改订阅源不会影响已有文章。',
     submitLabel: '保存订阅源',
     submittingLabel: '正在保存订阅源…',
   },
@@ -134,8 +121,6 @@ export default function FeedDialog({
           <DialogDescription>{modeMeta.dialogDescription}</DialogDescription>
         </DialogHeader>
         <FeedDialogForm
-          badgeText={validationMeta.badgeText}
-          badgeVariant={validationMeta.badgeVariant}
           canSave={form.canSave}
           categoryInput={form.categoryInput}
           categoryOptions={form.categoryOptions}
@@ -149,7 +134,6 @@ export default function FeedDialog({
           onTitleChange={form.handleTitleChange}
           onUrlBlur={form.handleUrlBlur}
           onUrlChange={form.handleUrlChange}
-          sectionLabel={modeMeta.sectionLabel}
           submitError={form.submitError}
           submitLabel={modeMeta.submitLabel}
           submitting={form.submitting}
