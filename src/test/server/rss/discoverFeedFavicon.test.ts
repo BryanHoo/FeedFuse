@@ -21,6 +21,13 @@ function createImageStream(chunks: string[]): ReadableStream<Uint8Array> {
 }
 
 describe('extractFeedFaviconCandidates', () => {
+  it('越界字符实体不能阻止其他图标候选的提取', () => {
+    for (const entity of ['&#1114112;', '&#x110000;', '&#' + '9'.repeat(400) + ';']) {
+      const html = `<link rel="icon" href="/${entity}"><link rel="icon" href="/ok.png">`;
+      expect(extractFeedFaviconCandidates(html, 'https://example.com')).toContain('https://example.com/ok.png');
+    }
+  });
+
   it('extracts and resolves favicon links from html', () => {
     const html = `
       <html>

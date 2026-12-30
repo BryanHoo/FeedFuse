@@ -47,6 +47,26 @@ function createArticle(overrides: Partial<Article> = {}): Article {
 }
 
 describe('buildArticleListDerivedState', () => {
+  it('混合缓存中仅保留当前视图来源，选中或曾经可见不能绕过来源过滤', () => {
+    const articles = Array.from({ length: 8 }, (_, i) => createArticle({
+      id: String(i), feedId: i % 2 ? 'digest' : 'rss', isRead: i % 4 >= 2, isStarred: i >= 4,
+    }));
+    for (const selectedView of ['all', 'unread', 'starred', AI_DIGEST_VIEW_ID, 'digest', 'rss']) {
+      for (let mask = 0; mask < 256; mask++) {
+        const retained = new Set(articles.filter((_, i) => (mask & (1 << i))).map(a => a.id));
+        const { filteredArticles, unreadCount } = buildArticleListDerivedState({
+          articles, selectedView, selectedArticleId: '3', displayMode: 'list',
+          showUnreadFilterActive: true, retainedVisibleArticleIds: retained,
+          aiDigestFeedIds: new Set(['digest']), referenceTime: new Date(0),
+        });
+        const feed = selectedView === AI_DIGEST_VIEW_ID || selectedView === 'digest' ? 'digest' : 'rss';
+        const scoped = articles.filter(a => a.feedId === feed && (selectedView !== 'starred' || a.isStarred));
+        expect(unreadCount).toBe(scoped.filter(a => !a.isRead).length);
+        expect(filteredArticles).toEqual(scoped.filter(a => !a.isRead || a.id === '3' || retained.has(a.id)));
+      }
+    }
+  });
+
   it('在未读过滤开启时保留当前会话里已经可见的已读文章，并基于视图文章计算未读数', () => {
     const retainedVisibleArticleIds = new Set(['article-1']);
 

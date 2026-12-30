@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { getSearchTerms } from '@/lib/reader/search';
 import { normalizeUserId } from '@/server/domains/users/userScope';
 
 export type DbClient = Pool | PoolClient;
@@ -8,6 +9,11 @@ export type ArticleDuplicateReason =
   | 'same_normalized_url'
   | 'same_title'
   | 'similar_content';
+
+// 详情、列表和轮询共用 UTC 文本，绕过 pg 的 Date 毫秒截断。整毫秒沿用原有三位小数格式。
+export const ARTICLE_PUBLISHED_AT_SQL = `regexp_replace(
+  to_char(articles.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '000Z$', 'Z'
+)`;
 
 const articleRowColumnsSql = `
   id,
@@ -23,7 +29,7 @@ const articleRowColumnsSql = `
   title_translated_at as "titleTranslatedAt",
   link,
   author,
-  published_at as "publishedAt",
+  ${ARTICLE_PUBLISHED_AT_SQL} as "publishedAt",
   fetched_at as "fetchedAt",
   content_html as "contentHtml",
   content_full_html as "contentFullHtml",
@@ -145,14 +151,6 @@ export interface ArticleMediaAttachmentInput {
   mimeType: string;
   sizeBytes: number | null;
   durationSeconds: number | null;
-}
-
-function normalizeSearchKeyword(value: string): string {
-  return value.trim().replace(/\s+/g, ' ');
-}
-
-function tokenizeSearchKeyword(keyword: string): string[] {
-  return Array.from(new Set(normalizeSearchKeyword(keyword).split(' ').filter(Boolean))).slice(0, 8);
 }
 
 function escapeLikePattern(value: string): string {
@@ -417,15 +415,14 @@ export async function searchArticles(
     userId?: string;
   },
 ): Promise<ArticleSearchResult[]> {
-  const normalizedKeyword = normalizeSearchKeyword(input.keyword);
-  const terms = tokenizeSearchKeyword(normalizedKeyword);
+  const normalizedKeyword = input.keyword.trim().replace(/\s+/g, ' ');
+  if (!normalizedKeyword) return [];
 
-  if (terms.length === 0) {
-    return [];
-  }
-
+  const terms = getSearchTerms(normalizedKeyword);
   const limit = Math.min(Math.max(input.limit ?? 20, 1), 50);
   const patterns = terms.map(term => `%${escapeLikePattern(term)}%`);
+  // ILIKE ALL 无法利用三元组索引。只拼接占位符序号，关键词仍全部绑定为参数。
+  const matches = patterns.map((_, i) => `search.text ilike $${i + 4}`).join(' and ');
 
   const { rows } = await pool.query<ArticleSearchRow>(
     `
@@ -441,23 +438,26 @@ export async function searchArticles(
         articles.published_at as "publishedAt"
       from articles
       inner join feeds on feeds.id = articles.feed_id
+      cross join lateral (values (
+        coalesce(articles.title_zh, '') || ' ' || articles.title || ' ' || articles.title_original || ' ' ||
+        coalesce(articles.summary, '') || ' ' || articles.search_body_text
+      )) as search(text)
       where articles.filter_status = any('{passed,error}'::text[])
         and articles.user_id = $1
         and feeds.user_id = $1
-        and concat_ws(' ', articles.title_zh, articles.title, articles.title_original,
-                      articles.summary, articles.search_body_text) ilike all($2::text[])
+        and ${matches}
       order by
         case
-          when coalesce(articles.title_zh, articles.title, '') ilike $3 then 0
-          when coalesce(articles.title_original, '') ilike $3 then 1
-          when coalesce(articles.summary, '') ilike $3 then 2
+          when coalesce(articles.title_zh, articles.title, '') ilike $2 then 0
+          when coalesce(articles.title_original, '') ilike $2 then 1
+          when coalesce(articles.summary, '') ilike $2 then 2
           else 3
         end,
         coalesce(articles.published_at, 'epoch'::timestamptz) desc,
         articles.id desc
-      limit $4
+      limit $3
     `,
-    [normalizeUserId(input.userId), patterns, `%${escapeLikePattern(normalizedKeyword)}%`, limit],
+    [normalizeUserId(input.userId), `%${escapeLikePattern(normalizedKeyword)}%`, limit, ...patterns],
   );
 
   return rows.map((row) => ({

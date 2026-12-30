@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { violatesConstraint } from '@/server/infra/db/constraints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { requireApiSession } from '@/server/domains/auth/services/session';
 import { hashPassword } from '@/server/domains/auth/services/password';
@@ -20,15 +21,6 @@ const patchUserBodySchema = z.object({
   password: z.string().min(8).refine(isPasswordWithinLimit, '密码最多允许 1024 个 UTF-8 字节').optional(),
 });
 
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
 async function requireAdmin() {
   const session = await requireApiSession();
   if ('response' in session) {
@@ -38,15 +30,6 @@ async function requireAdmin() {
     return { response: fail(new ForbiddenError()) };
   }
   return session;
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505'
-  );
 }
 
 export async function PATCH(
@@ -90,7 +73,7 @@ export async function PATCH(
     });
     return ok(user);
   } catch (err) {
-    if (isUniqueViolation(err)) {
+    if (violatesConstraint(err, 'username')) {
       return fail(new ConflictError('用户名已存在', { username: 'duplicate' }));
     }
     return fail(err);

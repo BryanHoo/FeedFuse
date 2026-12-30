@@ -1,3 +1,4 @@
+import { decodeHtmlAttribute } from '../decodeHtmlAttribute';
 import { fetchHtml, fetchImageStream } from '@/server/infra/http/externalHttpClient';
 
 const FAVICON_USER_AGENT = 'FeedFuse Favicon Fetcher/1.0';
@@ -10,34 +11,12 @@ const IMAGE_FETCH_MAX_REDIRECTS = 3;
 const LINK_TAG_REGEX = /<link\b[^>]*>/gi;
 const ATTRIBUTE_REGEX = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gi;
 
-const HTML_ENTITY_MAP: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-};
-
 export interface DiscoveredFeedFavicon {
   sourceUrl: string;
   contentType: string;
   body: Buffer;
   etag: string | null;
   lastModified: string | null;
-}
-
-function decodeHtmlAttribute(value: string): string {
-  return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, decimal, hex, named) => {
-    if (decimal) {
-      return String.fromCodePoint(Number.parseInt(decimal, 10));
-    }
-
-    if (hex) {
-      return String.fromCodePoint(Number.parseInt(hex, 16));
-    }
-
-    return HTML_ENTITY_MAP[named.toLowerCase()] ?? match;
-  });
 }
 
 function extractLinkAttributes(tag: string): Record<string, string> {
@@ -98,22 +77,6 @@ function buildFallbackFaviconUrl(siteUrl: string): string | null {
   }
 }
 
-function dedupeUrls(urls: string[]): string[] {
-  const seen = new Set<string>();
-  const deduped: string[] = [];
-
-  for (const url of urls) {
-    if (seen.has(url)) {
-      continue;
-    }
-
-    seen.add(url);
-    deduped.push(url);
-  }
-
-  return deduped;
-}
-
 async function readStreamToBuffer(
   stream: ReadableStream<Uint8Array>,
   maxBytes: number,
@@ -160,7 +123,7 @@ export async function discoverFeedFavicon(siteUrl: string): Promise<DiscoveredFe
   }
 
   const fallbackUrl = buildFallbackFaviconUrl(candidateBaseUrl);
-  const candidates = dedupeUrls(
+  const candidates = new Set(
     fallbackUrl ? [...htmlCandidates, fallbackUrl] : htmlCandidates,
   );
 

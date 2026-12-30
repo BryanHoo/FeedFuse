@@ -1,448 +1,113 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pool } from 'pg';
+import { getReaderSnapshot } from '@/server/domains/reader/services/readerSnapshotService';
 
-const listCategoriesMock = vi.fn();
-const listFeedsMock = vi.fn();
-const getUiSettingsMock = vi.fn();
+const listFeeds = vi.hoisted(() => vi.fn());
+vi.mock('@/server/domains/feeds/repositories/categoriesRepo', () => ({ listCategories: async () => [] }));
+vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({ listFeeds }));
 
-vi.mock('@/server/domains/feeds/repositories/categoriesRepo', () => ({
-  listCategories: (...args: unknown[]) => listCategoriesMock(...args),
-}));
+async function snapshot(item: Record<string, unknown>, iconUrl: string | null = null) {
+  listFeeds.mockResolvedValue([{ id: 'f1', iconUrl }]);
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes('left join lateral')) {
+      return { rows: [{ id: 'a1', feedId: 'f1', title: 'Hello', summary: null, previewImage: null, ...item }] };
+    }
+    return { rows: sql.includes('"totalCount"') ? [{ totalCount: 1 }] : [] };
+  });
+  const result = await getReaderSnapshot({ query } as unknown as Pool, { view: 'all', limit: 1 });
+  return { article: result.articles.items[0], icon: result.feeds[0].iconUrl, query };
+}
 
-vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
-  listFeeds: (...args: unknown[]) => listFeedsMock(...args),
-}));
-
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-}));
-
-describe('readerSnapshotService (preview image)', () => {
+describe('阅读器预览', () => {
   beforeEach(() => {
-    vi.unstubAllEnvs();
-    listCategoriesMock.mockReset();
-    listFeedsMock.mockReset();
-    getUiSettingsMock.mockReset();
-  });
-
-  it('selects preview_image_url as previewImage', async () => {
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi.fn().mockResolvedValue({ rows: [] });
-    const pool = { query } as unknown as Pool;
-
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    const sql = query.mock.calls
-      .map(([statement]) => String(statement ?? ''))
-      .find((statement) => statement.includes('preview_image_url'));
-
-    expect(sql).toContain('preview_image_url');
-  });
-
-  it('normalizes and truncates long summaries returned by the reader snapshot', async () => {
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-    const longSummary = `  开始 \n ${'界'.repeat(320)}  结束  `;
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: longSummary,
-            previewImage: null,
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'zh',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-    const summary = snapshot.articles.items[0]?.summary;
-
-    expect(summary).not.toMatch(/\s{2,}/);
-    expect(Array.from(summary ?? '')).toHaveLength(280);
-    expect(summary).toMatch(/^开始 /);
-    expect(summary).toMatch(/…$/);
-  });
-
-  it('keeps previewImage unchanged when IMAGE_PROXY_SECRET is missing', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: 'https://img.example.com/card.jpg',
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.articles.items[0].previewImage).toBe('https://img.example.com/card.jpg');
-  });
-
-  it('decodes html entities in previewImage when IMAGE_PROXY_SECRET is missing', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: 'https://img.example.com/card.jpg?foo=1&amp;bar=2',
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.articles.items[0].previewImage).toBe('https://img.example.com/card.jpg?foo=1&bar=2');
-  });
-
-  it('rewrites previewImage to a signed proxy url', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://example');
     vi.stubEnv('IMAGE_PROXY_SECRET', 'test-image-proxy-secret');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
 
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: 'https://img.example.com/card.jpg',
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.articles.items[0].previewImage).toContain('/api/media/image?');
-    expect(snapshot.articles.items[0].previewImage).toContain(
-      'url=https%3A%2F%2Fimg.example.com%2Fcard.jpg',
-    );
-    expect(snapshot.articles.items[0].previewImage).toContain('w=192');
-    expect(snapshot.articles.items[0].previewImage).toContain('h=164');
-    expect(snapshot.articles.items[0].previewImage).toContain('q=72');
+  it('查询预览图字段', async () => {
+    const { query } = await snapshot({});
+    expect(query.mock.calls.some(([sql]) => sql.includes('preview_image_url'))).toBe(true);
   });
 
-  it('rewrites feed icon to a signed proxy url', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    vi.stubEnv('IMAGE_PROXY_SECRET', 'test-image-proxy-secret');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([
-      {
-        id: 'feed-1',
-        title: 'Hello Feed',
-        url: 'https://example.com/rss.xml',
-        siteUrl: 'https://example.com',
-        iconUrl: 'https://img.example.com/icon.png',
-        enabled: true,
-        fullTextOnOpenEnabled: false,
-        aiSummaryOnOpenEnabled: false,
-        aiSummaryOnFetchEnabled: false,
-        bodyTranslateOnFetchEnabled: false,
-        bodyTranslateOnOpenEnabled: false,
-        titleTranslateEnabled: false,
-        bodyTranslateEnabled: false,
-        articleListDisplayMode: 'card',
-        categoryId: null,
-        fetchIntervalMinutes: 60,
-        lastFetchStatus: null,
-        lastFetchError: null,
-      },
-    ]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 0 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.feeds[0]?.iconUrl).toContain('/api/media/image?');
-    expect(snapshot.feeds[0]?.iconUrl).toContain('url=https%3A%2F%2Fimg.example.com%2Ficon.png');
-    expect(snapshot.feeds[0]?.iconUrl).not.toContain('w=');
-    expect(snapshot.feeds[0]?.iconUrl).not.toContain('h=');
-    expect(snapshot.feeds[0]?.iconUrl).not.toContain('q=');
+  it('摘要按 Unicode 码点截断，清洗后再次处理不改变内容', async () => {
+    for (const length of [1, 274, 275, 276, 277, 278, 279, 280, 320]) {
+      const raw = '  开始 \n ' + '🌍'.repeat(length) + '  结束  ';
+      const { article } = await snapshot({ summary: raw });
+      const text = '开始 ' + '🌍'.repeat(length) + ' 结束';
+      const expected = length + 6 <= 280 ? text : '开始 ' + '🌍'.repeat(Math.min(276, length)) + '…';
+      expect(article.summary).toBe(expected);
+      expect((await snapshot({ summary: article.summary })).article.summary).toBe(expected);
+    }
   });
 
-  it('keeps internal feed favicon routes unchanged', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    vi.stubEnv('IMAGE_PROXY_SECRET', 'test-image-proxy-secret');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([
-      {
-        id: 'feed-1',
-        title: 'Hello Feed',
-        url: 'https://example.com/rss.xml',
-        siteUrl: 'https://example.com',
-        iconUrl: '/api/feeds/feed-1/favicon',
-        enabled: true,
-        fullTextOnOpenEnabled: false,
-        aiSummaryOnOpenEnabled: false,
-        aiSummaryOnFetchEnabled: false,
-        bodyTranslateOnFetchEnabled: false,
-        bodyTranslateOnOpenEnabled: false,
-        titleTranslateEnabled: false,
-        bodyTranslateEnabled: false,
-        articleListDisplayMode: 'card',
-        categoryId: null,
-        fetchIntervalMinutes: 60,
-        lastFetchStatus: null,
-        lastFetchError: null,
-      },
-    ]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 0 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.feeds[0]?.iconUrl).toBe('/api/feeds/feed-1/favicon');
+  const source = 'https://img.example.com/card.jpg';
+  it('未设置代理时保留相对图片地址', async () => {
+    vi.stubEnv('IMAGE_PROXY_SECRET', '');
+    for (const path of ['img/card.jpg', '../images/card.png', './icon.svg']) {
+      const { article, icon } = await snapshot({ previewImage: path }, path);
+      expect([article.previewImage, icon]).toEqual([path, path]);
+    }
   });
 
-  it('includes aiSummarySession in snapshot article items so reload can preserve summary state', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
+  it.each(['', '&amp;', '&#38;', '&#x26;'])('无代理时保留原图并解码 %s', async entity => {
+    vi.stubEnv('IMAGE_PROXY_SECRET', '');
+    const { article } = await snapshot({ previewImage: source + (entity && '?foo=1' + entity + 'bar=2') });
+    expect(article.previewImage).toBe(source + (entity && '?foo=1&bar=2'));
+  });
 
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: null,
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-            aiSummarySessionId: 'session-1',
-            aiSummarySessionStatus: 'failed',
-            aiSummarySessionDraftText: 'TL;DR',
-            aiSummarySessionFinalText: null,
-            aiSummarySessionErrorCode: 'ai_timeout',
-            aiSummarySessionErrorMessage: '请求超时',
-            aiSummarySessionRawErrorMessage: '429 rate limit',
-            aiSummarySessionStartedAt: '2026-03-08T00:00:00.000Z',
-            aiSummarySessionFinishedAt: '2026-03-08T00:00:05.000Z',
-            aiSummarySessionUpdatedAt: '2026-03-08T00:00:05.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
+  it.each(['', '&amp;', '&#38;', '&#x26;'])('代理地址只对文章缩略图设置尺寸，且正确处理 %s', async entity => {
+    const url = source + (entity && '?foo=1' + entity + 'bar=2');
+    const { article, icon } = await snapshot({ previewImage: url }, url);
+    for (const [value, thumbnail] of [[icon, false], [article.previewImage, true]] as const) {
+      const proxy = new URL(value!, 'https://reader.example');
+      expect(proxy.pathname).toBe('/api/media/image');
+      expect(proxy.searchParams.get('sig')).toBeTruthy();
+      expect(proxy.searchParams.get('url')).toBe(source + (entity && '?foo=1&bar=2'));
+      expect(['w', 'h', 'q'].map(key => proxy.searchParams.get(key))).toEqual(
+        thumbnail ? ['192', '164', '72'] : [null, null, null],
+      );
+    }
+  });
 
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
+  it('内部图标不代理，过期地址不下发', async () => {
+    const path = '/api/feeds/feed-1/favicon';
+    const { icon, article } = await snapshot({ previewImage: source + '?x-expires=1&x-signature=expired' }, path);
+    expect(icon).toBe(path);
+    expect(article.previewImage).toBeNull();
+  });
 
-    expect(snapshot.articles.items[0]?.aiSummarySession).toEqual({
-      id: 'session-1',
-      status: 'failed',
-      draftText: 'TL;DR',
-      finalText: null,
-      errorCode: 'ai_timeout',
-      errorMessage: '请求超时',
-      rawErrorMessage: '429 rate limit',
+  it('异常地址或越界字符引用不能导致整页加载失败', async () => {
+    for (const value of ['https://[', 'not a url', 'http://']) {
+      const { article, icon } = await snapshot({ previewImage: value }, value);
+      expect([article.previewImage, icon]).toEqual([null, null]);
+    }
+    for (const entity of ['&#1114112;', '&#x110000;', '&#' + '9'.repeat(400) + ';', '&constructor;']) {
+      const path = '/img/' + entity;
+      const { article, icon } = await snapshot({ previewImage: path }, path);
+      expect([article.previewImage, icon]).toEqual([path, path]);
+    }
+  });
+
+  it('保留失败摘要会话的草稿和原始错误信息', async () => {
+    const { article } = await snapshot({
+      aiSummarySessionId: 'session-1',
+      aiSummarySessionStatus: 'failed',
+      aiSummarySessionDraftText: 'TL;DR',
+      aiSummarySessionFinalText: null,
+      aiSummarySessionErrorCode: 'ai_timeout',
+      aiSummarySessionErrorMessage: '请求超时',
+      aiSummarySessionRawErrorMessage: '429 rate limit',
+      aiSummarySessionStartedAt: '2026-03-08T00:00:00.000Z',
+      aiSummarySessionFinishedAt: '2026-03-08T00:00:05.000Z',
+      aiSummarySessionUpdatedAt: '2026-03-08T00:00:05.000Z',
+    });
+    expect(article.aiSummarySession).toEqual({
+      id: 'session-1', status: 'failed', draftText: 'TL;DR', finalText: null,
+      errorCode: 'ai_timeout', errorMessage: '请求超时', rawErrorMessage: '429 rate limit',
       startedAt: '2026-03-08T00:00:00.000Z',
       finishedAt: '2026-03-08T00:00:05.000Z',
       updatedAt: '2026-03-08T00:00:05.000Z',
     });
-  });
-
-  it('rewrites html-encoded previewImage to a signed proxy url', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    vi.stubEnv('IMAGE_PROXY_SECRET', 'test-image-proxy-secret');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: 'https://img.example.com/card.jpg?foo=1&amp;bar=2',
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.articles.items[0].previewImage).toContain('/api/media/image?');
-    expect(snapshot.articles.items[0].previewImage).toContain(
-      'url=https%3A%2F%2Fimg.example.com%2Fcard.jpg%3Ffoo%3D1%26bar%3D2',
-    );
-    expect(snapshot.articles.items[0].previewImage).not.toContain('amp%3Bbar');
-  });
-
-  it('drops expired signed previewImage urls', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgres://example');
-    vi.stubEnv('IMAGE_PROXY_SECRET', 'test-image-proxy-secret');
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-    getUiSettingsMock.mockResolvedValue({});
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'a1',
-            feedId: 'f1',
-            title: 'Hello',
-            titleOriginal: 'Hello',
-            titleZh: null,
-            summary: 'Summary',
-            previewImage: 'https://img.example.com/card.jpg?x-expires=1&x-signature=expired',
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/article',
-            sourceLanguage: 'en',
-            contentHtml: '<p>Hello</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: '2026-03-08T00:00:00.000Z',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [{ totalCount: 1 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(snapshot.articles.items[0].previewImage).toBeNull();
   });
 });

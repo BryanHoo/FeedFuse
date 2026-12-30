@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { fail, ok } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { getFeedRefreshRunById } from '@/server/domains/feeds/repositories/feedRefreshRunRepo';
 
@@ -12,15 +12,6 @@ export const dynamic = 'force-dynamic';
 const paramsSchema = z.object({
   runId: numericIdSchema,
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'params';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 export async function GET(
   _request: Request,
@@ -35,7 +26,7 @@ export async function GET(
     const params = await context.params;
     const parsed = paramsSchema.safeParse(params);
     if (!parsed.success) {
-      return fail(new ValidationError('Invalid route params', zodIssuesToFields(parsed.error)));
+      return fail(new ValidationError('Invalid route params', zodIssuesToFields(parsed.error, 'params')));
     }
 
     const run = await getFeedRefreshRunById(getPool(), parsed.data.runId, session.userId);

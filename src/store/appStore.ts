@@ -762,23 +762,23 @@ function compareArticleIdsDesc(left: string, right: string): number {
   return Number(BigInt(right) - BigInt(left));
 }
 
+// 服务端的 UTC 时间在整毫秒时只有三位小数。先比较毫秒，只有同毫秒时才需要末三位微秒。
+function articleTime(value: string | null) {
+  const ms = value ? Date.parse(value) : 0;
+  return {
+    ms: Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms,
+    us: value?.length === 27 && value.endsWith('Z') ? Number(value.slice(23, 26)) : 0,
+  };
+}
+
+function compareTime(left: ReturnType<typeof articleTime>, right: ReturnType<typeof articleTime>) {
+  return left.ms - right.ms || left.us - right.us;
+}
+
 function sortArticlesByPublishedAtDesc(articles: Article[]): Article[] {
   return articles
-    .map((article) => {
-      const publishedAtMs = Date.parse(article.publishedAt);
-
-      return {
-        article,
-        publishedAtMs: Number.isNaN(publishedAtMs) ? Number.NEGATIVE_INFINITY : publishedAtMs,
-      };
-    })
-    .sort((left, right) => {
-      if (left.publishedAtMs !== right.publishedAtMs) {
-        return right.publishedAtMs - left.publishedAtMs;
-      }
-
-      return compareArticleIdsDesc(left.article.id, right.article.id);
-    })
+    .map(article => ({ article, time: articleTime(article.publishedAt) }))
+    .sort((left, right) => compareTime(right.time, left.time) || compareArticleIdsDesc(left.article.id, right.article.id))
     .map(({ article }) => article);
 }
 
@@ -786,34 +786,23 @@ function mergeSnapshotPage(
   previous: Article[],
   incoming: Article[],
   articleDetailCache: Record<string, Article>,
-) {
-  const byId = new Map(previous.map((item) => [item.id, item]));
-
-  for (const article of incoming) {
-    // Keep expanded article details when a later snapshot page overlaps an existing row.
-    byId.set(
-      article.id,
-      mergeSnapshotArticleWithExistingDetails(
-        article,
-        byId.get(article.id),
-        articleDetailCache[article.id],
-      ),
-    );
-  }
-
-  return sortArticlesByPublishedAtDesc(Array.from(byId.values()));
-}
-
-function preserveSelectedArticleInVisibleSnapshot(
-  articles: Article[],
+  preserveArticles: boolean,
   selectedArticle?: Article,
-): Article[] {
-  if (!selectedArticle || articles.some((article) => article.id === selectedArticle.id)) {
-    return sortArticlesByPublishedAtDesc(articles);
+) {
+  // 翻页和接受新文章都保留旧页。复用同一份索引合并详情、去重和计算新增量，只排序一次。
+  const previousById = new Map(previous.map(item => [item.id, item]));
+  const visible = preserveArticles ? previousById : new Map<string, Article>();
+  const initialCount = visible.size;
+  for (const item of incoming) {
+    visible.set(item.id, mergeSnapshotArticleWithExistingDetails(
+      item, previousById.get(item.id), articleDetailCache[item.id],
+    ));
   }
 
-  // Keep the current selection visible without breaking the snapshot's chronological order.
-  return sortArticlesByPublishedAtDesc([...articles, selectedArticle]);
+  // 为阅读连续性补回的选中项不计入服务端首页新增量。
+  const added = visible.size - initialCount;
+  if (selectedArticle && !visible.has(selectedArticle.id)) visible.set(selectedArticle.id, selectedArticle);
+  return { articles: sortArticlesByPublishedAtDesc([...visible.values()]), added };
 }
 
 const initialReaderSelection = readReaderSelectionFromUrl();
@@ -996,7 +985,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (knownIds.has(article.id)) return false;
         if (!boundary) return true;
         // 首页末尾之后的旧文章可能只是已读操作后的补位；同一发布时间按服务端 ID 倒序判定。
-        const timeDifference = Date.parse(article.publishedAt ?? '1970-01-01') - Date.parse(boundary.publishedAt ?? '1970-01-01');
+        const timeDifference = compareTime(articleTime(article.publishedAt), articleTime(boundary.publishedAt));
         if (timeDifference !== 0) return timeDifference > 0;
         return /^\d+$/.test(article.id) && /^\d+$/.test(boundary.id)
           ? BigInt(article.id) > BigInt(boundary.id)
@@ -1084,20 +1073,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         const { articleDetailCache } = cached;
         const existingArticles =
           (isVisibleView ? cached.articles : cached.articleSnapshotCache[view]) ?? [];
-        const existingArticleById = new Map(
-          existingArticles.map((article) => [article.id, article]),
-        );
-        const incomingArticles = snapshot.articles.items.map((item) =>
-          mergeSnapshotArticleWithExistingDetails(
-            mapSnapshotArticleItem(item),
-            existingArticleById.get(item.id),
-            articleDetailCache[item.id],
-          ),
-        );
-        // 手动接受新文章时保留已加载的旧分页和阅读中的详情。
-        const articles = preserveSelectedArticleInVisibleSnapshot(
-          preserveArticles ? mergeSnapshotPage(existingArticles, incomingArticles, articleDetailCache) : incomingArticles,
-          isVisibleView ? preservedSelectedArticle : undefined,
+        const incomingArticles = snapshot.articles.items.map(mapSnapshotArticleItem);
+        const { articles, added } = mergeSnapshotPage(
+          existingArticles, incomingArticles, articleDetailCache, preserveArticles, preservedSelectedArticle,
         );
         const synchronized = synchronizeSnapshotFlags(cached, articles);
         const articleSnapshotCache = cacheView(synchronized.articleSnapshotCache, view, articles, state.selectedView);
@@ -1106,7 +1084,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (preserveArticles && isVisibleView && nextCursor) {
           // 首页与旧列表重叠且新增项能解释总数变化时，沿用旧尾游标（包括已到底的 null）。
           // 整页换新或有首页之外的补录文章时，从新首页继续，避免跳过尚未加载的区间。
-          const added = incomingArticles.filter(article => !existingArticleById.has(article.id)).length;
           if (added < incomingArticles.length && totalCount === state.articleListTotalCount + added) {
             nextCursor = state.articleListNextCursor;
           }
@@ -1188,13 +1165,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       set((currentState) => {
         if (currentState.selectedView !== view) return {};
 
-        const incomingArticles = snapshot.articles.items.map((item) =>
-          mapSnapshotArticleItem(item),
-        );
-        const articles = mergeSnapshotPage(
-          currentState.articles,
-          incomingArticles,
-          currentState.articleDetailCache,
+        const incomingArticles = snapshot.articles.items.map(mapSnapshotArticleItem);
+        const { articles } = mergeSnapshotPage(
+          currentState.articles, incomingArticles, currentState.articleDetailCache, true,
         );
         const nextCursor = snapshot.articles.nextCursor ?? null;
         const synchronized = synchronizeSnapshotFlags(currentState, incomingArticles);

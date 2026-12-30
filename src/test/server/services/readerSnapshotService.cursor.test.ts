@@ -36,7 +36,7 @@ describe('readerSnapshotService (cursor)', () => {
       .map(([statement]) => String(statement ?? ''))
       .find((statement) => statement.includes('left join lateral'));
 
-    expect(articleQuerySql).toContain('order by "sortPublishedAt" desc, articles.id desc');
+    expect(articleQuerySql).toContain("order by coalesce(articles.published_at, 'epoch'::timestamptz) desc, articles.id desc");
   });
 
   it('qualifies article id in cursor pagination filters for load-more requests', async () => {
@@ -69,69 +69,14 @@ describe('readerSnapshotService (cursor)', () => {
     );
   });
 
-  it('emits an ISO cursor when pg returns Date objects for sortPublishedAt', async () => {
-    listCategoriesMock.mockResolvedValue([]);
-    listFeedsMock.mockResolvedValue([]);
-
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'art-1',
-            feedId: 'feed-1',
-            title: 'First',
-            titleOriginal: 'First',
-            titleZh: null,
-            summary: null,
-            previewImage: null,
-            author: null,
-            publishedAt: '2026-03-09T00:00:00.000Z',
-            link: 'https://example.com/articles/1',
-            filterStatus: 'passed',
-            isFiltered: false,
-            filteredBy: [],
-            sourceLanguage: 'en',
-            contentHtml: '<p>First</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: new Date('2026-03-09T00:00:00.000Z'),
-          },
-          {
-            id: 'art-2',
-            feedId: 'feed-1',
-            title: 'Second',
-            titleOriginal: 'Second',
-            titleZh: null,
-            summary: null,
-            previewImage: null,
-            author: null,
-            publishedAt: '2026-03-08T00:00:00.000Z',
-            link: 'https://example.com/articles/2',
-            filterStatus: 'passed',
-            isFiltered: false,
-            filteredBy: [],
-            sourceLanguage: 'en',
-            contentHtml: '<p>Second</p>',
-            contentFullHtml: null,
-            isRead: false,
-            isStarred: false,
-            sortPublishedAt: new Date('2026-03-08T00:00:00.000Z'),
-          },
-        ],
-      })
+  it('分页游标与最后一个已返回项的微秒时间和 ID 完全一致', async () => {
+    const item = { id: '1', publishedAt: '2026-03-09T00:00:00.000001Z' };
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [item, { id: '2', publishedAt: null }] })
       .mockResolvedValueOnce({ rows: [{ totalCount: 2 }] });
-
-    const pool = { query } as unknown as Pool;
-    const mod = (await import('@/server/domains/reader/services/readerSnapshotService')) as typeof import('@/server/domains/reader/services/readerSnapshotService');
-    const snapshot = await mod.getReaderSnapshot(pool, { view: 'all', limit: 1 });
-
-    expect(mod.decodeCursor(snapshot.articles.nextCursor)).toEqual({
-      publishedAt: '2026-03-09T00:00:00.000Z',
-      id: 'art-1',
-    });
+    const { getReaderArticlePage, decodeCursor } = await import('@/server/domains/reader/services/readerSnapshotService');
+    const page = await getReaderArticlePage({ query } as unknown as Pool, { view: 'all', limit: 1, compact: true });
+    expect(decodeCursor(page.articles.nextCursor)).toEqual(item);
   });
 
   describe.each(['distinct', 'equal', 'null'] as const)('consecutive pages with %s dates', (dates) => {

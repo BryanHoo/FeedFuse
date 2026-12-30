@@ -9,7 +9,7 @@ import {
 import { resolveAiConfigFingerprints } from '@/server/integrations/ai/configFingerprints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import {
   articleExists,
@@ -36,15 +36,6 @@ const paramsSchema = z.object({
 const bodySchema = z.object({
   force: z.boolean().optional(),
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');

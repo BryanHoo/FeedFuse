@@ -57,111 +57,51 @@ describe('feverClient', () => {
     expect(result[0]?.groupName).toBe('Tech');
   });
 
-  it('passes since_id when listing items', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        api_version: 3,
-        auth: 1,
-        items: [{ id: '11', feed_id: '1', title: 'Item', created_on_time: 1779444300 }],
-      }),
-    });
-
-    const { createFeverClient } = await import('@/server/integrations/fever/feverClient');
-    const client = createFeverClient({
-      baseUrl: 'https://reader.example.com/',
-      username: 'demo',
-      apiKey: 'secret',
-      fetchImpl,
-    });
-
-    const items = await client.listItems('88');
-
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('https://reader.example.com?api&items=1&since_id=88');
-    const body = fetchImpl.mock.calls[0]?.[1]?.body as URLSearchParams;
-    expect(body.get('items')).toBeNull();
-    expect(body.get('since_id')).toBeNull();
-    expect(items[0]?.feedId).toBe('1');
-    expect(items[0]?.createdAt).toBe('2026-05-22T10:05:00.000Z');
+  it('数字和字符串形式的 Unix 秒、已读和收藏标志等价，保留长 ID', async () => {
+    const { parseFeverEnvelope } = await import('@/server/integrations/fever/feverSchemas');
+    const id = '9007199254740993';
+    for (const seconds of [0, 1, 1779444300, 2147483648, 4102444800]) {
+      const flags = [false, true, 0, 1, '0', '1', 'false', 'TRUE'];
+      const items = flags.flatMap((value, i) => [seconds, String(seconds)].map(time => ({
+        id, feed_id: 1, created_on_time: time, is_read: value, is_saved: flags[i ^ 1],
+      })));
+      const parsed = parseFeverEnvelope({ auth: 1, items });
+      expect(parsed.items).toHaveLength(items.length);
+      parsed.items!.forEach((item, i) => {
+        const read = Math.floor(i / 2) % 2 === 1;
+        expect(item).toMatchObject({
+          id, feedId: '1', createdAt: new Date(seconds * 1000).toISOString(), isRead: read, isSaved: !read,
+        });
+      });
+    }
   });
 
-  it('passes max_id when listing items for full reconciliation', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        api_version: 3,
-        auth: 1,
-        items: [{ id: '11', feed_id: '1', title: 'Item', created_on_time: 1779444300 }],
-      }),
-    });
-
-    const { createFeverClient } = await import('@/server/integrations/fever/feverClient');
-    const client = createFeverClient({
-      baseUrl: 'https://reader.example.com/',
-      username: 'demo',
-      apiKey: 'secret',
-      fetchImpl,
-    });
-
-    await client.listItems(undefined, '88');
-
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('https://reader.example.com?api&items=1&max_id=88');
-    const body = fetchImpl.mock.calls[0]?.[1]?.body as URLSearchParams;
-    expect(body.get('max_id')).toBeNull();
-  });
-
-  it('builds mark item payload', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        api_version: 3,
-        auth: 1,
-      }),
-    });
-
-    const { createFeverClient } = await import('@/server/integrations/fever/feverClient');
-    const client = createFeverClient({
-      baseUrl: 'https://reader.example.com',
-      username: 'demo',
-      apiKey: 'secret',
-      fetchImpl,
-    });
-
-    await client.markItem({ itemId: '42', as: 'saved' });
-
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'https://reader.example.com?api&mark=item&id=42&as=saved',
-    );
-    const body = fetchImpl.mock.calls[0]?.[1]?.body as URLSearchParams;
-    expect(body.get('mark')).toBeNull();
-    expect(body.get('id')).toBeNull();
-    expect(body.get('as')).toBeNull();
-  });
-
-  it('keeps explicit fever endpoint paths such as tt-rss index.php', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        api_version: 3,
-        auth: 1,
-        feeds: [],
-      }),
-    });
-
-    const { createFeverClient } = await import('@/server/integrations/fever/feverClient');
-    const client = createFeverClient({
-      baseUrl: 'http://host.docker.internal:18083/tt-rss/plugins.local/fever/index.php',
-      username: 'demo',
-      apiKey: 'secret',
-      fetchImpl,
-    });
-
-    await client.listItems();
-
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      'http://host.docker.internal:18083/tt-rss/plugins.local/fever/index.php?api&items=1',
-    );
-  });
+  it.each(['https://reader.example.com', 'http://host.docker.internal:18083/tt-rss/plugins.local/fever/index.php'])(
+    '保留端点 %s，读写选择器仅在查询串，认证信息仅在请求体', async endpoint => {
+      const { createFeverClient } = await import('@/server/integrations/fever/feverClient');
+      const fetchImpl = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ auth: 1, items: [{ id: '11', feed_id: '1', created_on_time: 1779444300 }] }) });
+      const check = (query: string) => {
+        const [url, init] = fetchImpl.mock.calls.at(-1)!;
+        expect(url).toBe(endpoint + '?api&' + query);
+        expect(init.method).toBe('POST');
+        expect([...init.body.keys()]).toEqual(['api_key']);
+      };
+      for (const suffix of ['', '/', '///']) {
+        const client = createFeverClient({ baseUrl: endpoint + suffix, username: 'demo', apiKey: 'secret', fetchImpl });
+        for (const since of [undefined, '88']) {
+          for (const max of [undefined, '9007199254740993']) {
+            const [item] = await client.listItems(since, max);
+            expect(item).toMatchObject({ feedId: '1', createdAt: '2026-05-22T10:05:00.000Z' });
+            check('items=1' + (since ? '&since_id=' + since : '') + (max ? '&max_id=' + max : ''));
+          }
+        }
+        for (const as of ['read', 'unread', 'saved', 'unsaved'] as const) {
+          await client.markItem({ itemId: '42', as });
+          check('mark=item&id=42&as=' + as);
+        }
+      }
+    },
+  );
 
   it('maps fetch transport failures to service unavailable errors', async () => {
     const fetchImpl = vi.fn().mockRejectedValue(new TypeError('fetch failed'));

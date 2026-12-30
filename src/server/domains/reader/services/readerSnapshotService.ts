@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { AI_DIGEST_VIEW_ID, isRssSmartView } from '@/lib/reader/view';
+import { ARTICLE_PUBLISHED_AT_SQL } from '@/server/domains/articles/repositories/articlesRepo';
+import { AI_DIGEST_VIEW_ID, isAggregateView, isRssSmartView } from '@/lib/reader/view';
 import { normalizeSnapshotSummary, rewriteFeedIcon, rewritePreviewImage } from './readerSnapshotPresentation';
 import { evaluateArticleBodyTranslationEligibility } from '@/server/integrations/ai/articleTranslationEligibility';
 import { listCategories } from '@/server/domains/feeds/repositories/categoriesRepo';
@@ -58,15 +59,6 @@ export function decodeCursor(cursor: string | null | undefined): CursorPayload |
   }
 }
 
-function serializeCursorPublishedAt(value: unknown): string {
-  // Keep cursor payloads stable even when pg materializes timestamptz as Date objects.
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
-
-  return String(value);
-}
-
 interface ReaderSnapshotInput {
   view: string;
   compact?: boolean;
@@ -101,14 +93,8 @@ export function buildArticleFilter(input: ReaderSnapshotInput): { whereSql: stri
     whereParts.push('is_read = false');
   }
 
-  const isSpecificFeedView =
-    input.view !== 'all' &&
-    input.view !== 'unread' &&
-    input.view !== 'starred' &&
-    input.view !== AI_DIGEST_VIEW_ID &&
-    !isRssSmartView(input.view);
   const visibleStatuses =
-    isSpecificFeedView && input.includeFiltered
+    !isAggregateView(input.view) && input.includeFiltered
       ? ['passed', 'error', 'filtered']
       : ['passed', 'error'];
   whereParts.push(`filter_status = any($${paramIndex++}::text[])`);
@@ -128,7 +114,7 @@ export function buildArticleFilter(input: ReaderSnapshotInput): { whereSql: stri
   );
 
   return {
-    whereSql: whereParts.length ? `where ${whereParts.join(' and ')}` : '',
+    whereSql: `where ${whereParts.join(' and ')}`,
     params,
     limit,
   };
@@ -207,7 +193,6 @@ export interface ReaderSnapshot {
 }
 
 type ArticleQueryRow = ReaderSnapshotArticleItem & {
-  sortPublishedAt: unknown;
   sourceLanguage: string | null;
   contentHtml: string | null;
   contentFullHtml: string | null;
@@ -251,7 +236,7 @@ async function queryArticleRows(
           substring(articles.content_html from '<img[^>]+src=["'']([^"''>]+)["'']')
         ) as "previewImage",
         articles.author,
-        articles.published_at as "publishedAt",
+        ${ARTICLE_PUBLISHED_AT_SQL} as "publishedAt",
         articles.link,
         articles.filter_status as "filterStatus",
         articles.is_filtered as "isFiltered",
@@ -269,8 +254,7 @@ async function queryArticleRows(
         ai_summary_session.raw_error_message as "aiSummarySessionRawErrorMessage",
         ai_summary_session.started_at as "aiSummarySessionStartedAt",
         ai_summary_session.finished_at as "aiSummarySessionFinishedAt",
-        ai_summary_session.updated_at as "aiSummarySessionUpdatedAt",
-        coalesce(articles.published_at, 'epoch'::timestamptz) as "sortPublishedAt"
+        ai_summary_session.updated_at as "aiSummarySessionUpdatedAt"
       from articles
       inner join feeds on feeds.id = articles.feed_id
         and feeds.user_id = articles.user_id
@@ -295,9 +279,8 @@ async function queryArticleRows(
           updated_at desc
         limit 1
       ) ai_summary_session on true
-      ${whereSql}
-      ${whereSql ? 'and' : 'where'} ${ACTIVE_FEVER_ARTICLE_SQL}
-      order by "sortPublishedAt" desc, articles.id desc
+      ${whereSql} and ${ACTIVE_FEVER_ARTICLE_SQL}
+      order by coalesce(articles.published_at, 'epoch'::timestamptz) desc, articles.id desc
       limit $${limitParamIndex}
     `,
     queryParams,
@@ -321,8 +304,7 @@ async function queryArticleTotalCount(
     `
       select count(*)::int as "totalCount"
       from articles
-      ${whereSql}
-      ${whereSql ? 'and' : 'where'} ${ACTIVE_FEVER_ARTICLE_SQL}
+      ${whereSql} and ${ACTIVE_FEVER_ARTICLE_SQL}
     `,
     params,
   );
@@ -336,7 +318,7 @@ export async function getReaderUpdates(pool: Pool, input: ReaderSnapshotInput) {
   const [{ rows }, totalCount] = await Promise.all([
     pool.query<Pick<ReaderSnapshotArticleItem, 'id' | 'publishedAt'>>(
       `
-        select articles.id, articles.published_at as "publishedAt"
+        select articles.id, ${ARTICLE_PUBLISHED_AT_SQL} as "publishedAt"
         from articles
         inner join feeds on feeds.id = articles.feed_id and feeds.user_id = articles.user_id
         ${whereSql} and ${ACTIVE_FEVER_ARTICLE_SQL}
@@ -402,7 +384,7 @@ export async function getReaderArticlePage(
   const nextCursor =
     queriedRows.length > limit
       ? encodeCursor({
-          publishedAt: serializeCursorPublishedAt(queriedRows[limit - 1].sortPublishedAt),
+          publishedAt: queriedRows[limit - 1].publishedAt ?? '1970-01-01T00:00:00.000Z',
           id: queriedRows[limit - 1].id,
         })
       : null;
@@ -412,7 +394,6 @@ export async function getReaderArticlePage(
     articles: {
       items: rows.map((item) => {
         const {
-          sortPublishedAt,
           sourceLanguage,
           contentHtml,
           contentFullHtml,
@@ -434,7 +415,6 @@ export async function getReaderArticlePage(
           contentFullHtml,
           summary: item.summary,
         });
-        void sortPublishedAt;
         return {
           ...rest,
           titleOriginal: input.compact && rest.titleOriginal === rest.title ? undefined : rest.titleOriginal,

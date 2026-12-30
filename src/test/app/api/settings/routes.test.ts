@@ -26,24 +26,10 @@ const writeUserOperationFailedLogMock = vi.fn();
 vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
-vi.mock('@/server/domains/auth/services/session', () => ({
-  requireApiSession: (...args: unknown[]) => requireApiSessionMock(...args),
-}));
 vi.mock('@/server/domains/auth/services/session', () => ({
   requireApiSession: (...args: unknown[]) => requireApiSessionMock(...args),
 }));
 
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-  updateUiSettings: (...args: unknown[]) => updateUiSettingsMock(...args),
-  getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
-  setAiApiKey: (...args: unknown[]) => setAiApiKeyMock(...args),
-  setTranslationApiKey: (...args: unknown[]) => setTranslationApiKeyMock(...args),
-  getTranslationApiKey: (...args: unknown[]) => getTranslationApiKeyMock(...args),
-}));
 vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
   updateUiSettings: (...args: unknown[]) => updateUiSettingsMock(...args),
@@ -57,29 +43,13 @@ vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
   updateAllFeedsFetchIntervalMinutes: (...args: unknown[]) =>
     updateAllFeedsFetchIntervalMinutesMock(...args),
 }));
-vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
-  updateAllFeedsFetchIntervalMinutes: (...args: unknown[]) =>
-    updateAllFeedsFetchIntervalMinutesMock(...args),
-}));
 
-vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  pruneAllFeedsArticlesToLimit: (...args: unknown[]) => pruneAllFeedsArticlesToLimitMock(...args),
-}));
 vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
   pruneAllFeedsArticlesToLimit: (...args: unknown[]) => pruneAllFeedsArticlesToLimitMock(...args),
 }));
 
 vi.mock('@/server/infra/logging/systemLogger', () => ({
   writeSystemLog: (...args: unknown[]) => writeSystemLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/systemLogger', () => ({
-  writeSystemLog: (...args: unknown[]) => writeSystemLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) =>
-    writeUserOperationFailedLogMock(...args),
 }));
 vi.mock('@/server/infra/logging/userOperationLogger', () => ({
   writeUserOperationSucceededLog: (...args: unknown[]) =>
@@ -91,9 +61,25 @@ vi.mock('@/server/infra/logging/userOperationLogger', () => ({
 vi.mock('@/server/integrations/ai/cleanupAiRuntimeState', () => ({
   cleanupAiRuntimeState: (...args: unknown[]) => cleanupAiRuntimeStateMock(...args),
 }));
-vi.mock('@/server/integrations/ai/cleanupAiRuntimeState', () => ({
-  cleanupAiRuntimeState: (...args: unknown[]) => cleanupAiRuntimeStateMock(...args),
-}));
+
+// 完整替换请求中逐个移除必填字段、把布尔值替换为字符串。空数组内的元素另有专门用例。
+function invalidSettingsVariants(settings: object): [string, string][] {
+  const cases: [string, string][] = [];
+  function visit(parent: object, path: string) {
+    for (const [key, value] of Object.entries(parent)) {
+      const field = path + key;
+      for (const replacement of typeof value === 'boolean' ? [undefined, 'true', 'false'] : [undefined]) {
+        const body = JSON.stringify(settings, function (name, current) {
+          return this === parent && name === key ? replacement : current;
+        });
+        cases.push([`${field} = ${replacement}`, body]);
+      }
+      if (value && typeof value === 'object' && !Array.isArray(value)) visit(value, field + '.');
+    }
+  }
+  visit(settings, '');
+  return cases;
+}
 
 describe('/api/settings', () => {
   it('saves and reads media visibility preferences', async () => {
@@ -113,18 +99,6 @@ describe('/api/settings', () => {
 
     getUiSettingsMock.mockResolvedValue(settings);
     expect(await (await mod.GET()).json()).toMatchObject({ data: { general: { noImageMode: true, hideArticleListImages: true } } });
-  });
-
-  it.each(['noImageMode', 'hideArticleListImages'])('rejects a non-boolean %s before writing settings', async (field) => {
-    const mod = await import('../../../../app/api/settings/route');
-    const response = await mod.PUT(new Request('http://localhost/api/settings', {
-      method: 'PUT', body: JSON.stringify({
-        ...defaultPersistedSettings,
-        general: { ...defaultPersistedSettings.general, [field]: 'true' },
-      }),
-    }));
-    expect(response.status).toBe(400);
-    expect(updateUiSettingsMock).not.toHaveBeenCalled();
   });
 
   beforeEach(() => {
@@ -242,10 +216,7 @@ describe('/api/settings', () => {
     ['empty object', '{}'],
     ['partial settings', JSON.stringify({ general: { theme: 'dark' } })],
     ['missing nested fields', JSON.stringify({ ...defaultPersistedSettings, ai: {} })],
-    ['missing retention limit', JSON.stringify({
-      ...defaultPersistedSettings,
-      rss: { ...defaultPersistedSettings.rss, maxStoredArticlesPerFeed: undefined },
-    })],
+    ...invalidSettingsVariants(defaultPersistedSettings),
     ['missing translation fields', JSON.stringify({
       ...defaultPersistedSettings,
       ai: { ...defaultPersistedSettings.ai, translation: {} },
@@ -269,10 +240,6 @@ describe('/api/settings', () => {
     ['invalid retention limit', JSON.stringify({
       ...defaultPersistedSettings,
       rss: { ...defaultPersistedSettings.rss, maxStoredArticlesPerFeed: 999 },
-    })],
-    ['wrong boolean type', JSON.stringify({
-      ...defaultPersistedSettings,
-      ai: { ...defaultPersistedSettings.ai, summaryEnabled: 'true' },
     })],
     ['unknown field', JSON.stringify({ ...defaultPersistedSettings, appearance: {} })],
     ['unknown nested field', JSON.stringify({

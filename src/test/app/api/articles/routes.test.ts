@@ -48,18 +48,6 @@ const challengeContentHtml =
 vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
 
 vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
   articleExists: (...args: unknown[]) => articleExistsMock(...args),
@@ -73,16 +61,7 @@ vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
   getFeedFullTextOnOpenEnabled: (...args: unknown[]) => getFeedFullTextOnOpenEnabledMock(...args),
   getFeedBodyTranslateEnabled: (...args: unknown[]) => getFeedBodyTranslateEnabledMock(...args),
 }));
-vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
-  getFeedFullTextOnOpenEnabled: (...args: unknown[]) => getFeedFullTextOnOpenEnabledMock(...args),
-  getFeedBodyTranslateEnabled: (...args: unknown[]) => getFeedBodyTranslateEnabledMock(...args),
-}));
 
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
-  getTranslationApiKey: (...args: unknown[]) => getTranslationApiKeyMock(...args),
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-}));
 vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
   getTranslationApiKey: (...args: unknown[]) => getTranslationApiKeyMock(...args),
@@ -91,20 +70,6 @@ vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
 
 vi.mock('@/server/infra/logging/systemLogger', () => ({
   writeSystemLog: (...args: unknown[]) => writeSystemLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/systemLogger', () => ({
-  writeSystemLog: (...args: unknown[]) => writeSystemLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/systemLogger', () => ({
-  writeSystemLog: (...args: unknown[]) => writeSystemLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationStartedLog: (...args: unknown[]) =>
-    writeUserOperationStartedLogMock(...args),
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) =>
-    writeUserOperationFailedLogMock(...args),
 }));
 vi.mock('@/server/domains/fever/services/feverWritebackService', () => ({
   updateArticleStateWithWriteback: (...args: unknown[]) =>
@@ -119,35 +84,7 @@ vi.mock('@/server/infra/logging/userOperationLogger', () => ({
   writeUserOperationFailedLog: (...args: unknown[]) =>
     writeUserOperationFailedLogMock(...args),
 }));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationStartedLog: (...args: unknown[]) =>
-    writeUserOperationStartedLogMock(...args),
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) =>
-    writeUserOperationFailedLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationStartedLog: (...args: unknown[]) =>
-    writeUserOperationStartedLogMock(...args),
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) =>
-    writeUserOperationFailedLogMock(...args),
-}));
 
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueue: (...args: unknown[]) => enqueueMock(...args),
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueue: (...args: unknown[]) => enqueueMock(...args),
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueue: (...args: unknown[]) => enqueueMock(...args),
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
 vi.mock('@/server/infra/queue/queue', () => ({
   enqueue: (...args: unknown[]) => enqueueMock(...args),
   enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
@@ -170,45 +107,6 @@ vi.mock('@/server/domains/articles/repositories/articleTranslationRepo', () => (
   deleteTranslationEventsBySessionId: (...args: unknown[]) =>
     deleteTranslationEventsBySessionIdMock(...args),
 }));
-vi.mock('@/server/domains/articles/repositories/articleTranslationRepo', () => ({
-  getTranslationSessionByArticleId: (...args: unknown[]) =>
-    getTranslationSessionByArticleIdMock(...args),
-  upsertTranslationSession: (...args: unknown[]) => upsertTranslationSessionMock(...args),
-  listTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    listTranslationSegmentsBySessionIdMock(...args),
-  listTranslationEventsAfter: (...args: unknown[]) => listTranslationEventsAfterMock(...args),
-  upsertTranslationSegment: (...args: unknown[]) => upsertTranslationSegmentMock(...args),
-  deleteTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    deleteTranslationSegmentsBySessionIdMock(...args),
-  deleteTranslationEventsBySessionId: (...args: unknown[]) =>
-    deleteTranslationEventsBySessionIdMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articleTranslationRepo', () => ({
-  getTranslationSessionByArticleId: (...args: unknown[]) =>
-    getTranslationSessionByArticleIdMock(...args),
-  upsertTranslationSession: (...args: unknown[]) => upsertTranslationSessionMock(...args),
-  listTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    listTranslationSegmentsBySessionIdMock(...args),
-  listTranslationEventsAfter: (...args: unknown[]) => listTranslationEventsAfterMock(...args),
-  upsertTranslationSegment: (...args: unknown[]) => upsertTranslationSegmentMock(...args),
-  deleteTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    deleteTranslationSegmentsBySessionIdMock(...args),
-  deleteTranslationEventsBySessionId: (...args: unknown[]) =>
-    deleteTranslationEventsBySessionIdMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articleTranslationRepo', () => ({
-  getTranslationSessionByArticleId: (...args: unknown[]) =>
-    getTranslationSessionByArticleIdMock(...args),
-  upsertTranslationSession: (...args: unknown[]) => upsertTranslationSessionMock(...args),
-  listTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    listTranslationSegmentsBySessionIdMock(...args),
-  listTranslationEventsAfter: (...args: unknown[]) => listTranslationEventsAfterMock(...args),
-  upsertTranslationSegment: (...args: unknown[]) => upsertTranslationSegmentMock(...args),
-  deleteTranslationSegmentsBySessionId: (...args: unknown[]) =>
-    deleteTranslationSegmentsBySessionIdMock(...args),
-  deleteTranslationEventsBySessionId: (...args: unknown[]) =>
-    deleteTranslationEventsBySessionIdMock(...args),
-}));
 vi.mock('@/server/domains/articles/repositories/articleAiSummaryRepo', () => ({
   getActiveAiSummarySessionByArticleId: (...args: unknown[]) =>
     getActiveAiSummarySessionByArticleIdMock(...args),
@@ -216,34 +114,6 @@ vi.mock('@/server/domains/articles/repositories/articleAiSummaryRepo', () => ({
   upsertAiSummarySession: (...args: unknown[]) => upsertAiSummarySessionMock(...args),
   markAiSummarySessionSuperseded: (...args: unknown[]) =>
     markAiSummarySessionSupersededMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articleAiSummaryRepo', () => ({
-  getActiveAiSummarySessionByArticleId: (...args: unknown[]) =>
-    getActiveAiSummarySessionByArticleIdMock(...args),
-  lockArticleForAiSummary: async () => true,
-  upsertAiSummarySession: (...args: unknown[]) => upsertAiSummarySessionMock(...args),
-  markAiSummarySessionSuperseded: (...args: unknown[]) =>
-    markAiSummarySessionSupersededMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articleAiSummaryRepo', () => ({
-  getActiveAiSummarySessionByArticleId: (...args: unknown[]) =>
-    getActiveAiSummarySessionByArticleIdMock(...args),
-  lockArticleForAiSummary: async () => true,
-  upsertAiSummarySession: (...args: unknown[]) => upsertAiSummarySessionMock(...args),
-  markAiSummarySessionSuperseded: (...args: unknown[]) =>
-    markAiSummarySessionSupersededMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articleAiSummaryRepo', () => ({
-  getActiveAiSummarySessionByArticleId: (...args: unknown[]) =>
-    getActiveAiSummarySessionByArticleIdMock(...args),
-  lockArticleForAiSummary: async () => true,
-  upsertAiSummarySession: (...args: unknown[]) => upsertAiSummarySessionMock(...args),
-  markAiSummarySessionSuperseded: (...args: unknown[]) =>
-    markAiSummarySessionSupersededMock(...args),
-}));
-vi.mock('@/server/integrations/ai/immersiveTranslationSession', () => ({
-  extractImmersiveSegments: (...args: unknown[]) => extractImmersiveSegmentsMock(...args),
-  hashSourceHtml: (...args: unknown[]) => hashSourceHtmlMock(...args),
 }));
 vi.mock('@/server/integrations/ai/immersiveTranslationSession', () => ({
   extractImmersiveSegments: (...args: unknown[]) => extractImmersiveSegmentsMock(...args),
@@ -252,6 +122,47 @@ vi.mock('@/server/integrations/ai/immersiveTranslationSession', () => ({
 
 const articleId = '3001';
 const feedId = '2001';
+
+const rssArticle = {
+  id: articleId,
+  feedId,
+  dedupeKey: 'guid:1',
+  title: 'Hello',
+  link: 'https://example.com/a',
+  author: null,
+  publishedAt: null,
+  contentHtml: '<p>rss</p>',
+  contentFullHtml: null,
+  contentFullFetchedAt: null,
+  contentFullError: null,
+  contentFullSourceUrl: null,
+  summary: null,
+  isRead: false,
+  readAt: null,
+  isStarred: false,
+  starredAt: null,
+};
+
+const summaryArticle = {
+  ...rssArticle,
+  aiSummary: null,
+  aiSummaryModel: null,
+  aiSummarizedAt: null,
+};
+
+const translationArticle = {
+  ...summaryArticle,
+  titleOriginal: 'Hello',
+  titleZh: null,
+  titleTranslationModel: null,
+  titleTranslationAttempts: 0,
+  titleTranslationError: null,
+  titleTranslatedAt: null,
+  aiTranslationBilingualHtml: null,
+  aiTranslationZhHtml: null,
+  aiTranslationModel: null,
+  aiTranslatedAt: null,
+};
 
 describe('/api/articles', () => {
   beforeEach(() => {
@@ -385,37 +296,21 @@ describe('/api/articles', () => {
 
   it('GET returns article media attachments', async () => {
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
+      ...summaryArticle,
       title: 'Podcast episode',
       titleOriginal: 'Podcast episode',
       titleZh: null,
       link: 'https://pod.example.com/1',
-      author: null,
-      publishedAt: null,
       contentHtml: '<p>Episode</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
       previewImageUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
       aiTranslationBilingualHtml: null,
       aiTranslationZhHtml: null,
       aiTranslationModel: null,
       aiTranslatedAt: null,
-      summary: null,
       sourceLanguage: 'en',
       filterStatus: 'passed',
       isFiltered: false,
       filteredBy: [],
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     listArticleMediaAttachmentsMock.mockResolvedValue([
       {
@@ -475,38 +370,11 @@ describe('/api/articles', () => {
 
   it('GET returns article with aiSummarySession snapshot', async () => {
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
+      ...translationArticle,
       link: null,
-      author: null,
-      publishedAt: null,
       contentHtml: null,
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
       previewImageUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
       sourceLanguage: 'en',
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'session-1',
@@ -630,38 +498,14 @@ describe('/api/articles', () => {
     vi.stubEnv('DATABASE_URL', 'postgres://example');
 
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
+      ...translationArticle,
       link: 'https://example.com/article',
-      author: null,
-      publishedAt: null,
       contentHtml: '<article><img src="https://img.example.com/a.jpg" /></article>',
       contentFullHtml: '<article><img src="https://img.example.com/full.jpg" /></article>',
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
       previewImageUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
       aiTranslationBilingualHtml: '<article><img src="https://img.example.com/bilingual.jpg" /></article>',
       aiTranslationZhHtml: '<article><img src="https://img.example.com/zh.jpg" /></article>',
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
       sourceLanguage: 'en',
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/route');
@@ -738,34 +582,18 @@ describe('/api/articles', () => {
 
   it('GET returns aiDigestSources ordered by position', async () => {
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
+      ...summaryArticle,
       title: 'Digest',
       titleOriginal: 'Digest',
       titleZh: null,
       link: null,
-      author: null,
-      publishedAt: null,
       contentHtml: '<p>digest</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
       previewImageUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
       aiTranslationBilingualHtml: null,
       aiTranslationZhHtml: null,
       aiTranslationModel: null,
       aiTranslatedAt: null,
-      summary: null,
       sourceLanguage: 'en',
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     poolQueryMock.mockResolvedValue({
       rows: [
@@ -976,25 +804,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/fulltext returns enqueued=false when disabled', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...rssArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/fulltext`), {
@@ -1037,25 +847,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/fulltext force=true bypasses disabled flag and enqueues', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...rssArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-force-1' });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1077,23 +869,9 @@ describe('/api/articles', () => {
   it('POST /:id/fulltext returns enqueued=false when link is missing', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
+      ...rssArticle,
       link: null,
-      author: null,
-      publishedAt: null,
       contentHtml: null,
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1109,23 +887,8 @@ describe('/api/articles', () => {
   it('POST /:id/fulltext returns enqueued=false when fulltext exists', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
+      ...rssArticle,
       contentFullHtml: '<p>full</p>',
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1141,23 +904,9 @@ describe('/api/articles', () => {
   it('POST /:id/fulltext re-enqueues when stored fulltext is only a verification page', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
+      ...rssArticle,
       contentFullHtml: challengeContentHtml,
-      contentFullFetchedAt: null,
-      contentFullError: null,
       contentFullSourceUrl: challengeSourceUrl,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-challenge-1' });
 
@@ -1175,23 +924,9 @@ describe('/api/articles', () => {
   it('POST /:id/fulltext returns enqueued=false when rss content already looks full', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
+      ...rssArticle,
       contentHtml: `<p>${'a'.repeat(2100)}</p>`,
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
       summary: 'short',
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1206,25 +941,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/fulltext enqueues fetch job', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...rssArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-1' });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1250,25 +967,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/fulltext returns enqueued=false when job is already enqueued', async () => {
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...rssArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'throttled_or_duplicate' });
 
     const mod = await import('../../../../app/api/articles/[id]/fulltext/route');
@@ -1282,28 +981,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary returns missing_api_key when key is empty', async () => {
     getAiApiKeyMock.mockResolvedValue('');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-summary`), {
@@ -1354,28 +1032,7 @@ describe('/api/articles', () => {
         apiBaseUrl: '',
       },
     });
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-summary`), {
@@ -1423,28 +1080,7 @@ describe('/api/articles', () => {
   it('POST /:id/ai-summary returns fulltext_pending when fulltext is enabled and pending', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-summary`), {
@@ -1460,26 +1096,9 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
+      ...summaryArticle,
       contentFullHtml: challengeContentHtml,
-      contentFullFetchedAt: null,
-      contentFullError: null,
       contentFullSourceUrl: challengeSourceUrl,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
@@ -1496,26 +1115,10 @@ describe('/api/articles', () => {
   it('POST /:id/ai-summary returns already_summarized when aiSummary exists', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
+      ...summaryArticle,
       aiSummary: 'done',
       aiSummaryModel: 'gpt-4o-mini',
       aiSummarizedAt: '2026-02-28T00:00:00.000Z',
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
@@ -1531,26 +1134,10 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
+      ...summaryArticle,
       aiSummary: 'done',
       aiSummaryModel: 'gpt-4o-mini',
       aiSummarizedAt: '2026-02-28T00:00:00.000Z',
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'summary-session-old',
@@ -1668,28 +1255,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary enqueues summarize job', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-1' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
@@ -1741,28 +1307,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary returns already_enqueued when enqueueWithResult reports duplicate', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'throttled_or_duplicate' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-summary/route');
@@ -1781,28 +1326,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary force=true keeps the running session when enqueue is duplicate', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'summary-session-running',
       articleId,
@@ -1868,28 +1392,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary recreates stale running session when summary task already failed', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'summary-session-running',
       articleId,
@@ -1950,28 +1453,7 @@ describe('/api/articles', () => {
 
   it('POST /:id/ai-summary recreates stale running session when summary task running is too old', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...summaryArticle });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'summary-session-running',
       articleId,
@@ -2098,36 +1580,8 @@ describe('/api/articles', () => {
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
+      ...translationArticle,
       contentHtml: '<article><p>A</p><p>B</p></article>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     extractImmersiveSegmentsMock.mockReturnValue([
       { segmentIndex: 0, tagName: 'p', text: 'A', domPath: 'body[0]>article[0]>p[0]' },
@@ -2165,36 +1619,8 @@ describe('/api/articles', () => {
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
+      ...translationArticle,
       contentHtml: '<article><p>A</p></article>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-running',
@@ -2231,36 +1657,8 @@ describe('/api/articles', () => {
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
+      ...translationArticle,
       contentHtml: '<article><p>A</p></article>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-running',
@@ -2310,38 +1708,7 @@ describe('/api/articles', () => {
   it('POST /:id/ai-translate returns missing_api_key when key is empty', async () => {
     getAiApiKeyMock.mockResolvedValue('');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-translate`), {
@@ -2399,38 +1766,7 @@ describe('/api/articles', () => {
       },
     });
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-translate`), {
@@ -2458,38 +1794,7 @@ describe('/api/articles', () => {
       },
     });
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-translate`), {
@@ -2506,38 +1811,7 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-translate`), {
@@ -2553,37 +1827,10 @@ describe('/api/articles', () => {
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
+      ...translationArticle,
       contentFullHtml: challengeContentHtml,
-      contentFullFetchedAt: null,
-      contentFullError: null,
       contentFullSourceUrl: challengeSourceUrl,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
       sourceLanguage: 'en',
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -2600,36 +1847,10 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
+      ...translationArticle,
       aiTranslationZhHtml: '<p>你好</p>',
       aiTranslationModel: 'gpt-4o-mini',
       aiTranslatedAt: '2026-02-28T00:00:00.000Z',
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -2646,36 +1867,10 @@ describe('/api/articles', () => {
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
+      ...translationArticle,
       aiTranslationZhHtml: '<p>已有翻译</p>',
       aiTranslationModel: 'gpt-4o-mini',
       aiTranslatedAt: '2026-02-28T00:00:00.000Z',
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-force-translate-1' });
 
@@ -2698,38 +1893,7 @@ describe('/api/articles', () => {
   it('POST /:id/ai-translate returns body_translate_disabled when feed body translation is disabled', async () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
     const res = await mod.POST(new Request(`http://localhost/api/articles/${articleId}/ai-translate`), {
@@ -2744,38 +1908,7 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(false);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-force-translate-2' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -2832,38 +1965,7 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-force-translate-3' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -2891,36 +1993,10 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
+      ...translationArticle,
       aiTranslationBilingualHtml: '<div class="ff-bilingual-block">...</div>',
-      aiTranslationZhHtml: null,
       aiTranslationModel: 'gpt-4o-mini',
       aiTranslatedAt: '2026-03-03T00:00:00.000Z',
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
     });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -2936,38 +2012,7 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'enqueued', jobId: 'job-id-1' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');
@@ -3010,38 +2055,7 @@ describe('/api/articles', () => {
     getAiApiKeyMock.mockResolvedValue('sk-test');
     getFeedBodyTranslateEnabledMock.mockResolvedValue(true);
     getFeedFullTextOnOpenEnabledMock.mockResolvedValue(false);
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
+    getArticleByIdMock.mockResolvedValue({ ...translationArticle });
     enqueueWithResultMock.mockResolvedValue({ status: 'throttled_or_duplicate' });
 
     const mod = await import('../../../../app/api/articles/[id]/ai-translate/route');

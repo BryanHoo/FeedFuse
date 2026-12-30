@@ -152,6 +152,36 @@ beforeEach(async () => {
 });
 
 describe('appStore api integration', () => {
+  it('分页切点和重叠量不改变时间与大整数 ID 的顺序，空时间按纪元排序', async () => {
+    const dates = ['2026-03-09T10:00:00.000001Z', '2026-03-09T10:00:00.000Z', '2026-03-09T10:00:00.000Z', null, '1969-01-01T00:00:00.000Z'];
+    const ids = ['1', '9007199254740993', '9007199254740992', '10', '9'];
+    const items = ids.map((id, i) => ({ ...createSnapshotArticle(id, 'feed-1', id), publishedAt: dates[i] }));
+    for (let cut = 1; cut < items.length; cut++) {
+      for (let start = 0; start <= cut; start++) {
+        for (const [page, nextCursor] of [[items.slice(0, cut), 'next'], [items.slice(start), null]] as const) {
+          fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: {
+            categories: [], feeds: [], articles: { items: page, nextCursor, totalCount: items.length },
+          } }));
+        }
+        await useAppStore.getState().loadSnapshot();
+        await useAppStore.getState().loadMoreSnapshot();
+        expect(useAppStore.getState().articles.map(item => item.id)).toEqual(ids);
+      }
+    }
+  });
+
+  it('轮询总数不变时，先比较微秒再比较 ID 来判断新文章', async () => {
+    const boundary = { ...createSnapshotArticle('100', 'feed-1', '边界'), publishedAt: '2026-03-09T10:00:00.000010Z' };
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: createSnapshotPage({ items: [boundary] }) }));
+    await useAppStore.getState().loadSnapshot();
+    for (const [id, us, newer] of [['99', '000011', true], ['101', '000009', false]] as const) {
+      const items = [{ id, publishedAt: '2026-03-09T10:00:00.' + us + 'Z' }];
+      fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: { articles: { items, totalCount: 1 } } }));
+      await useAppStore.getState().checkForNewArticles();
+      expect(useAppStore.getState().newArticlesAvailable).toBe(newer);
+    }
+  });
+
   it('detects new articles without replacing the reading session', async () => {
     const oldArticle = createSnapshotArticle('100', 'feed-1', '旧文章');
     const newArticle = { ...createSnapshotArticle('101', 'feed-1', '新文章'), publishedAt: '2026-03-10T10:00:00.000Z' };

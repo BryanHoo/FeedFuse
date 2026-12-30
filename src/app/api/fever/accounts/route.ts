@@ -1,8 +1,9 @@
 import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
+import { violatesConstraint } from '@/server/infra/db/constraints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ConflictError, ValidationError } from '@/server/infra/http/errors';
+import { ConflictError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import {
   createFeverAccount,
   getFeverAccountById,
@@ -32,40 +33,6 @@ const patchBodySchema = z.object({
   enabled: z.boolean(),
   autoSyncIntervalMinutes: z.number().int().min(0).max(1440),
 });
-
-// 兼容 0034_multi_user 迁移前后的 Fever 账号唯一索引。
-const feverAccountUniqueConstraints = new Set([
-  'fever_accounts_user_base_url_username_unique',
-  'fever_accounts_base_url_username_unique',
-]);
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
-function isUniqueViolation(
-  err: unknown,
-  constraints: ReadonlySet<string>,
-): err is { code: string; constraint?: string } {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505' &&
-    (
-      !('constraint' in err) ||
-      (
-        typeof (err as { constraint?: unknown }).constraint === 'string' &&
-        constraints.has((err as { constraint: string }).constraint)
-      )
-    )
-  );
-}
 
 function sanitizeFeverAccount(account: FeverAccountRow) {
   const sanitized = { ...account } as Omit<typeof account, 'apiKey'> & { apiKey?: string };
@@ -118,7 +85,7 @@ export async function POST(request: Request) {
     });
     return ok(sanitizeFeverAccount(account));
   } catch (err) {
-    if (isUniqueViolation(err, feverAccountUniqueConstraints)) {
+    if (violatesConstraint(err, 'feverAccount')) {
       return fail(new ConflictError('Fever 账号已存在', {
         baseUrl: 'duplicate',
         username: 'duplicate',
@@ -174,7 +141,7 @@ export async function PATCH(request: Request) {
 
     return ok(sanitizeFeverAccount(account));
   } catch (err) {
-    if (isUniqueViolation(err, feverAccountUniqueConstraints)) {
+    if (violatesConstraint(err, 'feverAccount')) {
       return fail(new ConflictError('Fever 账号已存在', {
         baseUrl: 'duplicate',
         username: 'duplicate',

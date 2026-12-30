@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { resolveAiConfigFingerprints } from '@/server/integrations/ai/configFingerprints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { getAiApiKey, getUiSettings } from '@/server/domains/settings/repositories/settingsRepo';
 import {
@@ -24,15 +24,6 @@ const paramsSchema = z.object({
   feedId: numericIdSchema,
 });
 
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'params';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
 export async function POST(
   _request: Request,
   context: { params: Promise<{ feedId: string }> },
@@ -46,7 +37,7 @@ export async function POST(
     const params = await context.params;
     const parsedParams = paramsSchema.safeParse(params);
     if (!parsedParams.success) {
-      return fail(new ValidationError('Invalid route params', zodIssuesToFields(parsedParams.error)));
+      return fail(new ValidationError('Invalid route params', zodIssuesToFields(parsedParams.error, 'params')));
     }
 
     const pool = getPool();

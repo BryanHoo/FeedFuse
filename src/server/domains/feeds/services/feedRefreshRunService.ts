@@ -25,53 +25,31 @@ export function buildFeedRefreshRunAggregate(input: {
   failedCount: number;
   errorMessage: string | null;
 } {
+  let succeededCount = 0;
+  let failedCount = 0;
+  let running = false;
+  let firstFailure: string | null = null;
+  for (const item of input.items) {
+    if (item.status === 'succeeded') succeededCount++;
+    if (item.status === 'running') running = true;
+    if (item.status === 'failed') {
+      if (!failedCount) firstFailure = item.errorMessage;
+      failedCount++;
+    }
+  }
+
+  // 只有全体仍在排队才是 queued。首个任务开始时，即使没有完成项也应显示 running。
   const totalCount = input.items.length;
-  const succeededCount = input.items.filter((item) => item.status === 'succeeded').length;
-  const failedItems = input.items.filter((item) => item.status === 'failed');
-  const failedCount = failedItems.length;
-  const queuedCount = input.items.filter((item) => item.status === 'queued').length;
-  const runningCount = input.items.filter((item) => item.status === 'running').length;
-
-  if (totalCount === 0) {
-    return {
-      status: 'succeeded',
-      totalCount,
-      succeededCount,
-      failedCount,
-      errorMessage: null,
-    };
+  const completed = succeededCount + failedCount;
+  const counts = { totalCount, succeededCount, failedCount };
+  if (completed < totalCount) {
+    return { ...counts, status: running || completed > 0 ? 'running' : 'queued', errorMessage: null };
   }
-
-  if (runningCount > 0 || queuedCount > 0) {
-    return {
-      status: succeededCount === 0 && failedCount === 0 ? 'queued' : 'running',
-      totalCount,
-      succeededCount,
-      failedCount,
-      errorMessage: null,
-    };
-  }
-
-  if (failedCount > 0) {
-    return {
-      status: 'failed',
-      totalCount,
-      succeededCount,
-      failedCount,
-      errorMessage:
-        input.scope === 'all'
-          ? `${failedCount} 个订阅源刷新失败`
-          : failedItems[0]?.errorMessage?.trim() || '请稍后重试',
-    };
-  }
-
-  return {
-    status: 'succeeded',
-    totalCount,
-    succeededCount,
-    failedCount,
-    errorMessage: null,
-  };
+  if (!failedCount) return { ...counts, status: 'succeeded', errorMessage: null };
+  const errorMessage = input.scope === 'all'
+    ? `${failedCount} 个订阅源刷新失败`
+    : firstFailure?.trim() || '请稍后重试';
+  return { ...counts, status: 'failed', errorMessage };
 }
 
 async function persistAggregate(

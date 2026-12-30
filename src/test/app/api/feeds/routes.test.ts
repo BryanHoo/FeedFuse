@@ -30,18 +30,7 @@ const getFeverAccountByIdMock = vi.fn();
 vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
 
-vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
-  listFeeds: (...args: unknown[]) => listFeedsMock(...args),
-  getFeedRefreshDispatchRow: (...args: unknown[]) => getFeedRefreshDispatchRowMock(...args),
-  getFeedById: (...args: unknown[]) => getFeedByIdMock(...args),
-}));
 vi.mock('@/server/domains/feeds/repositories/feedsRepo', () => ({
   listFeeds: (...args: unknown[]) => listFeedsMock(...args),
   getFeedRefreshDispatchRow: (...args: unknown[]) => getFeedRefreshDispatchRowMock(...args),
@@ -65,21 +54,6 @@ vi.mock('@/server/domains/feeds/services/feedCategoryLifecycleService', () => ({
   deleteFeedAndCleanupCategory: (...args: unknown[]) =>
     deleteFeedAndCleanupCategoryMock(...args),
 }));
-vi.mock('@/server/domains/feeds/services/feedCategoryLifecycleService', () => ({
-  createFeedWithCategoryResolution: (...args: unknown[]) =>
-    createFeedWithCategoryResolutionMock(...args),
-  updateFeedWithCategoryResolution: (...args: unknown[]) =>
-    updateFeedWithCategoryResolutionMock(...args),
-  deleteFeedAndCleanupCategory: (...args: unknown[]) =>
-    deleteFeedAndCleanupCategoryMock(...args),
-}));
-
-
-
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-  updateUiSettings: (...args: unknown[]) => updateUiSettingsMock(...args),
-}));
 
 vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
@@ -90,17 +64,6 @@ vi.mock('@/server/infra/queue/queue', () => ({
   enqueue: (...args: unknown[]) => enqueueMock(...args),
   enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
 }));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueue: (...args: unknown[]) => enqueueMock(...args),
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueue: (...args: unknown[]) => enqueueMock(...args),
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/integrations/rss/ssrfGuard', () => ({
-  isSafeExternalUrl: (...args: unknown[]) => isSafeExternalUrlMock(...args),
-}));
 vi.mock('@/server/integrations/rss/ssrfGuard', () => ({
   isSafeExternalUrl: (...args: unknown[]) => isSafeExternalUrlMock(...args),
 }));
@@ -108,19 +71,6 @@ vi.mock('@/server/infra/logging/userOperationLogger', () => ({
   writeUserOperationSucceededLog: (...args: unknown[]) =>
     writeUserOperationSucceededLogMock(...args),
   writeUserOperationFailedLog: (...args: unknown[]) => writeUserOperationFailedLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) => writeUserOperationFailedLogMock(...args),
-}));
-vi.mock('@/server/domains/feeds/services/feedRefreshRunService', () => ({
-  initializeFeedRefreshRun: (...args: unknown[]) => initializeFeedRefreshRunMock(...args),
-  completeFeedRefreshRunItem: (...args: unknown[]) => completeFeedRefreshRunItemMock(...args),
-}));
-vi.mock('@/server/domains/feeds/services/feedRefreshRunService', () => ({
-  initializeFeedRefreshRun: (...args: unknown[]) => initializeFeedRefreshRunMock(...args),
-  completeFeedRefreshRunItem: (...args: unknown[]) => completeFeedRefreshRunItemMock(...args),
 }));
 vi.mock('@/server/domains/feeds/services/feedRefreshRunService', () => ({
   initializeFeedRefreshRun: (...args: unknown[]) => initializeFeedRefreshRunMock(...args),
@@ -954,7 +904,6 @@ describe('/api/feeds', () => {
 
     expect(json.ok).toBe(true);
   });
-
 
   it('DELETE no longer rewrites deprecated feed keyword filter settings', async () => {
     deleteFeedAndCleanupCategoryMock.mockResolvedValue(true);

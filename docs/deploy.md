@@ -174,6 +174,12 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 
 从 `0.6.2` 升级到 `0.7.0` 无需新增数据库迁移或环境变量。原有「无图片模式」设置会沿用到「隐藏正文媒体」，「隐藏中栏图片预览」默认关闭。升级后请刷新已打开的阅读器页面再修改设置。
 
+部署含 [0041 搜索索引](../src/server/infra/db/migrations/0041_article_search_trgm.sql) 的源码版本前，请备份数据库，预留磁盘并安排维护窗口。迁移会安装 `pg_trgm` 并在事务中创建 GIN 索引，建索引期间会阻塞 `articles` 写入。后续写入也需要维护索引，开销取决于正文长度和更新频率，见[读写基准](./invariants.md#性能与代价)。
+
+如果缺少扩展包或安装扩展的权限，迁移会跳过索引，搜索仍可用。执行 `SELECT to_regclass('articles_search_trgm_idx')` 可检查结果。返回空值时，即使后来启用扩展，迁移记录也会阻止启动脚本自动重跑。请在维护窗口使用有权限的账号对目标库单独执行上述 SQL 文件并再次检查。
+
+自建客户端调用 `POST /api/articles/mark-all-read` 时，全局已读需发送 `{}`，单源已读需发送如 `{"feedId":"123"}` 的 JSON。空请求体、损坏的 JSON 或未知字段会返回 400。内置客户端已使用上述格式。
+
 如果需要固定版本，把 `compose.yaml` 中两个镜像同时改为同一个已发布版本：
 
 - `ghcr.io/bryanhoo/feedfuse-web:0.7.0`

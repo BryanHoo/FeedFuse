@@ -1,6 +1,6 @@
 import type { Article, Feed, ViewType } from '../../../types';
 import type { ArticleVirtualAnchorRow } from './articleVirtualWindow';
-import { AI_DIGEST_VIEW_ID } from '@/lib/reader/view';
+import { AI_DIGEST_VIEW_ID, isRssSmartView } from '@/lib/reader/view';
 import { getArticleSectionHeading, getLocalDayKey } from '../../../utils/date';
 
 export interface ArticlePreviewImage {
@@ -70,37 +70,23 @@ export function buildArticleListDerivedState(
   }
 
   const viewScopedArticles: Article[] = [];
-  for (const article of input.articles) {
-    if (input.selectedView === 'all' || input.selectedView === 'unread') {
-      viewScopedArticles.push(article);
-      continue;
-    }
-
-    if (input.selectedView === 'starred') {
-      if (article.isStarred) {
-        viewScopedArticles.push(article);
-      }
-      continue;
-    }
-
-    if (input.selectedView === AI_DIGEST_VIEW_ID) {
-      if (input.aiDigestFeedIds.has(article.feedId)) {
-        viewScopedArticles.push(article);
-      }
-      continue;
-    }
-
-    if (article.feedId === input.selectedView) {
-      viewScopedArticles.push(article);
-    }
-  }
-
+  const rssOnly = isRssSmartView(input.selectedView);
   let unreadCount = 0;
   const filteredArticles: Article[] = [];
   const nextVisibleArticleIds = new Set<string>();
 
-  // Collapse view filtering, unread retention, section grouping, and preview lookup into one derived path.
-  for (const article of viewScopedArticles) {
+  // 缓存可能保留其他来源的选中文章。先限定来源，再应用未读保留规则，避免统计串到其他视图。
+  for (const article of input.articles) {
+    if (rssOnly) {
+      if (input.aiDigestFeedIds.has(article.feedId)) continue;
+      if (input.selectedView === 'starred' && !article.isStarred) continue;
+    } else if (input.selectedView === AI_DIGEST_VIEW_ID) {
+      if (!input.aiDigestFeedIds.has(article.feedId)) continue;
+    } else if (article.feedId !== input.selectedView) {
+      continue;
+    }
+
+    viewScopedArticles.push(article);
     if (!article.isRead) {
       unreadCount += 1;
     }

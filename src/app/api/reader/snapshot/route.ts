@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ValidationError } from '@/server/infra/http/errors';
+import { ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import {
   getReaderArticlePage,
   getReaderSnapshot,
@@ -28,15 +28,6 @@ const querySchema = z.object({
     .optional(),
 });
 
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'query';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
 export async function GET(request: Request) {
   const session = await requireApiSession();
   if (session && 'response' in session) {
@@ -55,7 +46,7 @@ export async function GET(request: Request) {
       includeFiltered: url.searchParams.get('includeFiltered') ?? undefined,
     });
     if (!parsed.success) {
-      return fail(new ValidationError('Invalid query', zodIssuesToFields(parsed.error)));
+      return fail(new ValidationError('Invalid query', zodIssuesToFields(parsed.error, 'query')));
     }
 
     const pool = getPool();

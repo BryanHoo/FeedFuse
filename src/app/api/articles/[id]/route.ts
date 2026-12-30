@@ -4,7 +4,7 @@ import { evaluateArticleBodyTranslationEligibility } from '@/server/integrations
 import { getPool } from '@/server/infra/db/pool';
 import { getServerEnv } from '@/server/infra/env';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { getActiveAiSummarySessionByArticleId } from '@/server/domains/articles/repositories/articleAiSummaryRepo';
 import {
@@ -41,15 +41,6 @@ const patchBodySchema = z
     message: 'At least one field must be provided',
     path: ['body'],
   });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 function htmlContainsImage(html: string | null | undefined): html is string {
   return typeof html === 'string' && /<img\b/i.test(html);

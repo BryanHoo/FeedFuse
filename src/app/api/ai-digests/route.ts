@@ -1,8 +1,9 @@
 import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
+import { violatesConstraint } from '@/server/infra/db/constraints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ValidationError } from '@/server/infra/http/errors';
+import { ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { createAiDigestWithCategoryResolution } from '@/server/domains/ai-digests/services/aiDigestLifecycleService';
 import {
@@ -12,10 +13,6 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const feedCategoryForeignKeyConstraints = new Set([
-  'feeds_category_id_fkey',
-  'feeds_category_user_scope_fkey',
-]);
 
 const categoryInputShape = {
   categoryId: numericIdSchema.nullable().optional(),
@@ -40,34 +37,6 @@ const bodySchema = z
     path: ['intervalMinutes'],
     message: 'intervalMinutes is not in allowed options',
   });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
-function isForeignKeyViolation(
-  err: unknown,
-  constraints: ReadonlySet<string>,
-): err is { code: string; constraint?: string } {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23503' &&
-    (
-      !('constraint' in err) ||
-      (
-        typeof (err as { constraint?: unknown }).constraint === 'string' &&
-        constraints.has((err as { constraint: string }).constraint)
-      )
-    )
-  );
-}
 
 const operationSource = 'app/api/ai-digests';
 
@@ -116,7 +85,7 @@ export async function POST(request: Request) {
     });
     return ok({ ...created, unreadCount: 0 });
   } catch (err) {
-    if (isForeignKeyViolation(err, feedCategoryForeignKeyConstraints)) {
+    if (violatesConstraint(err, 'feedCategory')) {
       const error = new ValidationError('Invalid request body', { categoryId: 'not_found' });
       await writeAiDigestCreateFailure(error, session.userId);
       return fail(error);

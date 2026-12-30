@@ -7,6 +7,14 @@ import {
 } from '../../../features/reader/utils/globalSearch';
 
 describe('globalSearch utilities', () => {
+  it('按输入顺序选取前八个不同搜索词，高亮优先级不能改变服务端选词', () => {
+    for (let n = 1; n <= 12; n++) {
+      const words = Array.from({ length: n }, (_, i) => '字'.repeat(i + 1));
+      const query = words.flatMap(word => [word, word]).join('  ');
+      expect(tokenizeGlobalSearchQuery(query)).toEqual(words.slice(0, 8).reverse());
+    }
+  });
+
   it('tokenizes query by whitespace and removes duplicates', () => {
     expect(tokenizeGlobalSearchQuery('  FeedFuse  search FeedFuse  ')).toEqual([
       'FeedFuse',

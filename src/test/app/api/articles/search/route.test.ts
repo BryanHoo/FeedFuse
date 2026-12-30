@@ -58,16 +58,15 @@ describe('/api/articles/search', () => {
     expect(searchArticlesMock).not.toHaveBeenCalled();
   });
 
-  it('rejects unsupported query params', async () => {
+  it('rejects unsupported query params including object property names', async () => {
     const mod = await import('../../../../../app/api/articles/search/route');
-    const res = await mod.GET(
-      new Request('http://localhost/api/articles/search?keyword=FeedFuse&page=2'),
-    );
-    const json = await res.json();
-
-    expect(res.status).toBe(400);
-    expect(json.ok).toBe(false);
-    expect(json.error.fields.page).toBe('不支持的查询参数');
+    for (const key of ['page', ...Object.getOwnPropertyNames(Object.prototype)]) {
+      const res = await mod.GET(new Request(`http://localhost/api/articles/search?keyword=FeedFuse&${key}=2`));
+      const json = await res.json();
+      expect(res.status).toBe(400);
+      expect(json.ok).toBe(false);
+      expect(json.error.fields[key], key).toBe('不支持的查询参数');
+    }
     expect(searchArticlesMock).not.toHaveBeenCalled();
   });
 });

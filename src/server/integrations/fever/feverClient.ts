@@ -12,15 +12,6 @@ function buildFeverApiKey(username: string, apiKey: string): string {
   return createHash('md5').update(`${username}:${apiKey}`, 'utf8').digest('hex');
 }
 
-function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '');
-}
-
-function buildRequestUrl(baseUrl: string, params: URLSearchParams): string {
-  const query = params.toString();
-  return query ? `${baseUrl}?api&${query}` : `${baseUrl}?api`;
-}
-
 export interface FeverClient {
   listFeeds(): Promise<FeverFeed[]>;
   listItems(sinceId?: string, maxId?: string): Promise<FeverItem[]>;
@@ -36,30 +27,20 @@ export function createFeverClient(input: {
   signal?: AbortSignal;
 }): FeverClient {
   const fetchImpl = input.fetchImpl ?? fetch;
-  const baseUrl = normalizeBaseUrl(input.baseUrl);
+  const baseUrl = input.baseUrl.replace(/\/+$/, '');
   const feverApiKey = buildFeverApiKey(input.username, input.apiKey);
 
-  async function request(
-    params: URLSearchParams,
-    options?: { selectorInQuery?: boolean },
-  ): Promise<FeverEnvelope> {
+  async function request(params: URLSearchParams): Promise<FeverEnvelope> {
     // 超时覆盖建立连接和读取响应体；调用方取消时同样中断远端请求。
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new DOMException('Fever request timed out', 'TimeoutError')), input.timeoutMs ?? 10_000);
     const signal = input.signal ? AbortSignal.any([input.signal, controller.signal]) : controller.signal;
     try {
-      const selectorInQuery = options?.selectorInQuery ?? false;
-      // Fever 读接口要求查询选择器走 query string，否则部分实现只返回 auth 状态而不返回数据体。
-      const requestUrl = selectorInQuery ? buildRequestUrl(baseUrl, params) : `${baseUrl}?api`;
-      const body = new URLSearchParams({
-        api_key: feverApiKey,
-        ...(selectorInQuery ? {} : Object.fromEntries(params)),
-      });
-
-      const response = await fetchImpl(requestUrl, {
+      // Fever 的读写选择器都放在查询串，避免服务端仅验证身份而忽略写操作。
+      const response = await fetchImpl(`${baseUrl}?api&${params}`, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body,
+        body: new URLSearchParams({ api_key: feverApiKey }),
         signal,
       });
 
@@ -77,16 +58,8 @@ export function createFeverClient(input: {
 
   return {
     async listFeeds() {
-      const feedsEnvelope = await request(new URLSearchParams({
-        feeds: '1',
-      }), {
-        selectorInQuery: true,
-      });
-      const groupsEnvelope = await request(new URLSearchParams({
-        groups: '1',
-      }), {
-        selectorInQuery: true,
-      });
+      const feedsEnvelope = await request(new URLSearchParams({ feeds: '1' }));
+      const groupsEnvelope = await request(new URLSearchParams({ groups: '1' }));
 
       const groupNameByFeedId = new Map(
         Object.entries(groupsEnvelope.groupNameByFeedId ?? {}),
@@ -106,21 +79,11 @@ export function createFeverClient(input: {
         params.set('max_id', maxId);
       }
 
-      const envelope = await request(params, { selectorInQuery: true });
+      const envelope = await request(params);
       return envelope.items ?? [];
     },
     async markItem(markInput) {
-      await request(
-        new URLSearchParams({
-          mark: 'item',
-          id: markInput.itemId,
-          as: markInput.as,
-        }),
-        {
-          // Fever 多个实现要求 mark 选择器出现在 query string，否则可能只返回 auth 成功而忽略写操作。
-          selectorInQuery: true,
-        },
-      );
+      await request(new URLSearchParams({ mark: 'item', id: markInput.itemId, as: markInput.as }));
     },
   };
 }

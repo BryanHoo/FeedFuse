@@ -7,6 +7,27 @@ import {
 } from '@/server/infra/queue/contracts';
 
 describe('queue contracts', () => {
+  it('同一资源的重复任务去重，跨用户与跨资源的任务键不碰撞', () => {
+    const ids = ['1', '11', '9007199254740992', '9007199254740993'];
+    for (const name of ['article.fetch_fulltext', 'article.filter', 'ai.summarize_article',
+      'ai.translate_article_zh', 'ai.translate_title_zh', 'fever.sync', 'ai.digest_generate', 'feed.refresh_all', 'feed.fetch']) {
+      const keys = new Set();
+      for (const userId of ids) {
+        for (const id of ids) {
+          const ctx = { userId, articleId: id, accountId: id, runId: id, feedId: id };
+          const key = getQueueSendOptions(name, ctx).singletonKey;
+          expect(key).toBeTypeOf('string');
+          expect(getQueueSendOptions(name, { ...ctx }).singletonKey).toBe(key);
+          if (name === 'fever.sync') {
+            expect(getQueueSendOptions(name, { ...ctx, runId: '2' }).singletonKey).toBe(key);
+          }
+          keys.add(key);
+        }
+      }
+      expect(keys.size, name).toBe(ids.length ** 2);
+    }
+  });
+
   it('keeps ai jobs manual retry (retryLimit=0)', () => {
     expect(getQueueSendOptions('ai.summarize_article', { articleId: 'a1' }).retryLimit).toBe(0);
     expect(getQueueSendOptions('ai.translate_article_zh', { articleId: 'a1' }).retryLimit).toBe(0);

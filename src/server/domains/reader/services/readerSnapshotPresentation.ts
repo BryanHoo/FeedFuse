@@ -1,85 +1,43 @@
+import { decodeHtmlAttribute } from '@/server/integrations/decodeHtmlAttribute';
 import { getServerEnv } from '@/server/infra/env';
 import { buildImageProxyUrl, getOptionalImageProxySecret } from '@/server/integrations/media/imageProxyUrl';
 
 // 列表快照集中处理图片地址与摘要长度，避免展示逻辑混入分页查询。
 const SNAPSHOT_SUMMARY_MAX_CODE_POINTS = 280;
-const HTML_ENTITY_MAP: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: '\u00A0',
-};
 
-function decodeHtmlEntities(value: string): string {
-  return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, decimal, hex, named) => {
-    if (decimal) {
-      return String.fromCodePoint(Number.parseInt(decimal, 10));
-    }
+function rewriteImageUrl(value: string | null, thumbnail: boolean): string | null {
+  if (!value) return null;
+  const sourceUrl = decodeHtmlAttribute(value).trim();
+  if (!sourceUrl) return null;
+  if (sourceUrl.startsWith('/')) return sourceUrl;
 
-    if (hex) {
-      return String.fromCodePoint(Number.parseInt(hex, 16));
-    }
-
-    return HTML_ENTITY_MAP[named.toLowerCase()] ?? match;
-  });
-}
-
-function isExpiredSignedImageUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    const expiresAt = url.searchParams.get('x-expires');
-    if (!expiresAt || !/^\d+$/.test(expiresAt)) {
-      return false;
-    }
-
-    return Number.parseInt(expiresAt, 10) * 1000 <= Date.now();
-  } catch {
-    return false;
-  }
-}
-
-function rewriteImageUrl(imageUrl: string | null): string | null {
-  if (!imageUrl) return null;
-
-  const normalizedImageUrl = decodeHtmlEntities(imageUrl).trim();
-  if (!normalizedImageUrl) return null;
-  if (normalizedImageUrl.startsWith('/')) return normalizedImageUrl;
-  if (isExpiredSignedImageUrl(normalizedImageUrl)) return null;
-
+  // 图片地址来自订阅源。先排除无效和过期地址，避免代理签名阶段抛错影响其他文章。
   const secret = getOptionalImageProxySecret(getServerEnv().IMAGE_PROXY_SECRET);
-  if (!secret) return normalizedImageUrl;
+  let url: URL;
+  try {
+    url = new URL(sourceUrl);
+  } catch {
+    // 未启用代理时，保留原来由浏览器解析的相对地址。
+    return secret ? null : sourceUrl;
+  }
+  const expires = url.searchParams.get('x-expires');
+  if (expires && /^\d+$/.test(expires) && Number(expires) * 1000 <= Date.now()) return null;
 
+  if (!secret) return sourceUrl;
+  // 卡片按 96×82 CSS 像素展示，只有预览图需要 2 倍缩略图。
   return buildImageProxyUrl({
-    sourceUrl: normalizedImageUrl,
+    sourceUrl,
     secret,
+    ...(thumbnail ? { width: 192, height: 164, quality: 72 } : {}),
   });
 }
 
 export function rewritePreviewImage(previewImage: string | null): string | null {
-  if (!previewImage) return null;
-
-  const normalizedImageUrl = decodeHtmlEntities(previewImage).trim();
-  if (!normalizedImageUrl) return null;
-  if (normalizedImageUrl.startsWith('/')) return normalizedImageUrl;
-  if (isExpiredSignedImageUrl(normalizedImageUrl)) return null;
-
-  const secret = getOptionalImageProxySecret(getServerEnv().IMAGE_PROXY_SECRET);
-  if (!secret) return normalizedImageUrl;
-
-  // 卡片按 96x82 CSS 像素展示，生成 2x 缩略图兼顾高分屏清晰度与传输体积。
-  return buildImageProxyUrl({
-    sourceUrl: normalizedImageUrl,
-    secret,
-    width: 192,
-    height: 164,
-    quality: 72,
-  });
+  return rewriteImageUrl(previewImage, true);
 }
 
 export function rewriteFeedIcon(iconUrl: string | null): string | null {
-  return rewriteImageUrl(iconUrl);
+  return rewriteImageUrl(iconUrl, false);
 }
 
 export function normalizeSnapshotSummary(summary: string | null): string | null {

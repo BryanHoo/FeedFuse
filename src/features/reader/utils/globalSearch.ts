@@ -1,3 +1,5 @@
+import { getSearchTerms } from '@/lib/reader/search';
+
 export interface HighlightedTextPart {
   text: string;
   matched: boolean;
@@ -14,9 +16,7 @@ function escapeRegExp(value: string): string {
 }
 
 export function tokenizeGlobalSearchQuery(query: string): string[] {
-  return Array.from(new Set(query.trim().split(/\s+/).filter(Boolean)))
-    .sort((left, right) => right.length - left.length)
-    .slice(0, 8);
+  return getSearchTerms(query).sort((left, right) => right.length - left.length);
 }
 
 function buildHighlightPattern(terms: string[]): RegExp | null {

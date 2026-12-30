@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ValidationError } from '@/server/infra/http/errors';
+import { ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { clearSystemLogs, getSystemLogs } from '@/server/domains/settings/services/systemLogsService';
 
 export const runtime = 'nodejs';
@@ -13,26 +13,6 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 }).strict();
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    if (issue.code === 'unrecognized_keys') {
-      for (const key of issue.keys) {
-        if (!fields[key]) {
-          fields[key] = '不支持的查询参数';
-        }
-      }
-      continue;
-    }
-
-    const key = issue.path.join('.') || 'query';
-    if (!fields[key]) {
-      fields[key] = issue.message;
-    }
-  }
-  return fields;
-}
 
 export async function GET(request: Request) {
   const session = await requireApiSession();
@@ -45,7 +25,7 @@ export async function GET(request: Request) {
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
 
     if (!parsed.success) {
-      return fail(new ValidationError('Invalid query', zodIssuesToFields(parsed.error)));
+      return fail(new ValidationError('Invalid query', zodIssuesToFields(parsed.error, 'query')));
     }
 
     const pool = getPool();

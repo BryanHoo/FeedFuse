@@ -1,5 +1,6 @@
 import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
+import { violatesConstraint } from '@/server/infra/db/constraints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
@@ -7,6 +8,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  zodIssuesToFields,
 } from '@/server/infra/http/errors';
 import {
   deleteCategory,
@@ -33,40 +35,6 @@ const patchBodySchema = z
     message: 'At least one field must be provided',
     path: ['body'],
   });
-
-// 兼容 0034_multi_user 迁移前后的分类名唯一索引。
-const categoryNameUniqueConstraints = new Set([
-  'categories_user_name_unique',
-  'categories_name_unique',
-]);
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
-function isUniqueViolation(
-  err: unknown,
-  constraints: ReadonlySet<string>,
-): err is { code: string; constraint?: string } {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505' &&
-    (
-      !('constraint' in err) ||
-      (
-        typeof (err as { constraint?: unknown }).constraint === 'string' &&
-        constraints.has((err as { constraint: string }).constraint)
-      )
-    )
-  );
-}
 
 const patchOperationSource = 'app/api/categories/[id]';
 const deleteOperationSource = 'app/api/categories/[id]';
@@ -143,7 +111,7 @@ export async function PATCH(
     });
     return ok(updated);
   } catch (err) {
-    if (isUniqueViolation(err, categoryNameUniqueConstraints)) {
+    if (violatesConstraint(err, 'categoryName')) {
       const error = new ConflictError('Category already exists', { name: 'duplicate' });
       await writeCategoryUpdateFailure(error, session.userId);
       return fail(error);

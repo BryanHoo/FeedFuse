@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { violatesConstraint } from '@/server/infra/db/constraints';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
 import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  zodIssuesToFields,
 } from '@/server/infra/http/errors';
 import {
   createSessionCookieHeader,
@@ -22,24 +24,6 @@ const patchCurrentUserBodySchema = z.object({
   currentPassword: z.string().optional(),
   nextPassword: z.string().optional().default(''),
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === '23505'
-  );
-}
 
 export async function PATCH(request: Request) {
   const session = await requireApiSession();
@@ -86,7 +70,7 @@ export async function PATCH(request: Request) {
         : undefined,
     );
   } catch (err) {
-    if (isUniqueViolation(err)) {
+    if (violatesConstraint(err, 'username')) {
       return fail(new ConflictError('用户名已存在', { username: 'duplicate' }));
     }
     return fail(err);

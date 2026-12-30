@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { articleExists } from '@/server/domains/articles/repositories/articlesRepo';
 import {
@@ -22,15 +22,6 @@ const paramsSchema = z.object({
   id: numericIdSchema,
   index: z.coerce.number().int().nonnegative(),
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 export async function POST(
   _request: Request,

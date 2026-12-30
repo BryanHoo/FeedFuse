@@ -5,6 +5,10 @@ describe('formatRelativeTime', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('空日期不伪装成刚发布的文章', () => {
+    expect(formatRelativeTime('')).toBe('未知日期');
+  });
+
   it('formats recent timestamps in Chinese', () => {
     vi.setSystemTime(new Date('2026-02-22T12:00:00.000Z'));
     expect(formatRelativeTime('2026-02-22T11:59:40.000Z')).toBe('刚刚');

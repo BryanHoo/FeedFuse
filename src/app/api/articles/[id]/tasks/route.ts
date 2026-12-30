@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
+import { NotFoundError, ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import { articleExists } from '@/server/domains/articles/repositories/articlesRepo';
 import { getArticleTasksByArticleId } from '@/server/domains/articles/repositories/articleTasksRepo';
@@ -13,15 +13,6 @@ export const dynamic = 'force-dynamic';
 const paramsSchema = z.object({
   id: numericIdSchema,
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 function idleTask(type: 'fulltext' | 'ai_summary' | 'ai_translate') {
   return {

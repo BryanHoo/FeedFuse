@@ -33,21 +33,7 @@ vi.mock('@/server/domains/ai-digests/services/aiDigestLifecycleService', () => (
   updateAiDigestWithCategoryResolution: (...args: unknown[]) =>
     updateAiDigestWithCategoryResolutionMock(...args),
 }));
-vi.mock('@/server/domains/ai-digests/services/aiDigestLifecycleService', () => ({
-  createAiDigestWithCategoryResolution: (...args: unknown[]) =>
-    createAiDigestWithCategoryResolutionMock(...args),
-  updateAiDigestWithCategoryResolution: (...args: unknown[]) =>
-    updateAiDigestWithCategoryResolutionMock(...args),
-}));
 
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-}));
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-}));
 vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
   getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
@@ -60,43 +46,9 @@ vi.mock('@/server/domains/ai-digests/repositories/aiDigestRepo', () => ({
     getAiDigestRunByFeedIdAndWindowStartAtMock(...args),
   updateAiDigestRun: (...args: unknown[]) => updateAiDigestRunMock(...args),
 }));
-vi.mock('@/server/domains/ai-digests/repositories/aiDigestRepo', () => ({
-  getAiDigestConfigByFeedId: (...args: unknown[]) => getAiDigestConfigByFeedIdMock(...args),
-  createAiDigestRun: (...args: unknown[]) => createAiDigestRunMock(...args),
-  getAiDigestRunByFeedIdAndWindowStartAt: (...args: unknown[]) =>
-    getAiDigestRunByFeedIdAndWindowStartAtMock(...args),
-  updateAiDigestRun: (...args: unknown[]) => updateAiDigestRunMock(...args),
-}));
-vi.mock('@/server/domains/ai-digests/repositories/aiDigestRepo', () => ({
-  getAiDigestConfigByFeedId: (...args: unknown[]) => getAiDigestConfigByFeedIdMock(...args),
-  createAiDigestRun: (...args: unknown[]) => createAiDigestRunMock(...args),
-  getAiDigestRunByFeedIdAndWindowStartAt: (...args: unknown[]) =>
-    getAiDigestRunByFeedIdAndWindowStartAtMock(...args),
-  updateAiDigestRun: (...args: unknown[]) => updateAiDigestRunMock(...args),
-}));
 
 vi.mock('@/server/infra/queue/queue', () => ({
   enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/queue/queue', () => ({
-  enqueueWithResult: (...args: unknown[]) => enqueueWithResultMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationStartedLog: (...args: unknown[]) =>
-    writeUserOperationStartedLogMock(...args),
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) => writeUserOperationFailedLogMock(...args),
-}));
-vi.mock('@/server/infra/logging/userOperationLogger', () => ({
-  writeUserOperationStartedLog: (...args: unknown[]) =>
-    writeUserOperationStartedLogMock(...args),
-  writeUserOperationSucceededLog: (...args: unknown[]) =>
-    writeUserOperationSucceededLogMock(...args),
-  writeUserOperationFailedLog: (...args: unknown[]) => writeUserOperationFailedLogMock(...args),
 }));
 vi.mock('@/server/infra/logging/userOperationLogger', () => ({
   writeUserOperationStartedLog: (...args: unknown[]) =>

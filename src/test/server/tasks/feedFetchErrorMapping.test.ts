@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 describe('feedFetchErrorMapping', () => {
+  it('HTTP 重试只覆盖临时客户端错误与服务端错误，字符串和 Error 表示等价', async () => {
+    const { shouldRetryFeedFetchError, mapFeedFetchError } = await import('@/server/domains/feeds/tasks/feedFetchErrorMapping');
+    for (let code = 400; code < 600; code++) {
+      const text = 'HTTP ' + code;
+      for (const error of [text, new Error(text)]) {
+        expect(shouldRetryFeedFetchError(error)).toBe(code >= 500 || [408, 425, 429].includes(code));
+        expect(mapFeedFetchError(error)).toMatchObject({ errorCode: 'fetch_http_error', rawErrorMessage: text });
+      }
+    }
+  });
+
   it('maps upstream challenges to an access error rather than a parsing error', async () => {
     const { mapFeedFetchError } = await import('@/server/domains/feeds/tasks/feedFetchErrorMapping');
     const error = new Error('源站返回了安全验证页面，暂时无法获取订阅内容');

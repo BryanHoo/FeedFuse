@@ -2,7 +2,7 @@ import { requireApiSession } from '@/server/domains/auth/services/session';
 import { z } from 'zod';
 import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
-import { ValidationError } from '@/server/infra/http/errors';
+import { ValidationError, zodIssuesToFields } from '@/server/infra/http/errors';
 import { optionalNumericIdSchema } from '@/server/infra/http/idSchemas';
 import { startFeverBatchRead } from '@/server/domains/fever/services/feverBatchReadService';
 import { listBatchReadTasks } from '@/server/domains/fever/repositories/feverBatchReadRepo';
@@ -15,18 +15,9 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const bodySchema = z.object({
+const bodySchema = z.strictObject({
   feedId: optionalNumericIdSchema,
 });
-
-function zodIssuesToFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'body';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
 
 export async function POST(request: Request) {
   const session = await requireApiSession();
@@ -35,7 +26,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const json = await request.json().catch(() => ({}));
+    // 只有显式的空对象表示全局已读，截断的 JSON 和拼错的字段必须在写入前拒绝。
+    const json = await request.json().catch(() => null);
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) {
       const error = new ValidationError('Invalid request body', zodIssuesToFields(parsed.error));

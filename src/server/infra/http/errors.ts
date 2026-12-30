@@ -1,3 +1,18 @@
+import type { ZodError } from 'zod';
+
+export function zodIssuesToFields(error: ZodError, root: 'body' | 'params' | 'query' = 'body') {
+  // 字段名来自请求，不能把 constructor 等继承属性当成已有的校验提示。
+  const fields: Record<string, string> = Object.create(null);
+  for (const issue of error.issues) {
+    if (root === 'query' && issue.code === 'unrecognized_keys') {
+      for (const key of issue.keys) fields[key] ??= '不支持的查询参数';
+    } else {
+      fields[issue.path.join('.') || root] ??= issue.message;
+    }
+  }
+  return fields;
+}
+
 export class AppError extends Error {
   constructor(
     message: string,

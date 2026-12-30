@@ -7,14 +7,7 @@ const clearSystemLogsMock = vi.fn();
 vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
 
-vi.mock('@/server/domains/settings/services/systemLogsService', () => ({
-  getSystemLogs: (...args: unknown[]) => getSystemLogsMock(...args),
-  clearSystemLogs: (...args: unknown[]) => clearSystemLogsMock(...args),
-}));
 vi.mock('@/server/domains/settings/services/systemLogsService', () => ({
   getSystemLogs: (...args: unknown[]) => getSystemLogsMock(...args),
   clearSystemLogs: (...args: unknown[]) => clearSystemLogsMock(...args),

@@ -13,9 +13,6 @@ const cleanupAiRuntimeStateMock = vi.fn();
 vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
-vi.mock('@/server/infra/db/pool', () => ({
-  getPool: () => pool,
-}));
 
 vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
@@ -24,17 +21,7 @@ vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
   setTranslationApiKey: (...args: unknown[]) => setTranslationApiKeyMock(...args),
   clearTranslationApiKey: (...args: unknown[]) => clearTranslationApiKeyMock(...args),
 }));
-vi.mock('@/server/domains/settings/repositories/settingsRepo', () => ({
-  getAiApiKey: (...args: unknown[]) => getAiApiKeyMock(...args),
-  getTranslationApiKey: (...args: unknown[]) => getTranslationApiKeyMock(...args),
-  getUiSettings: (...args: unknown[]) => getUiSettingsMock(...args),
-  setTranslationApiKey: (...args: unknown[]) => setTranslationApiKeyMock(...args),
-  clearTranslationApiKey: (...args: unknown[]) => clearTranslationApiKeyMock(...args),
-}));
 
-vi.mock('@/server/integrations/ai/cleanupAiRuntimeState', () => ({
-  cleanupAiRuntimeState: (...args: unknown[]) => cleanupAiRuntimeStateMock(...args),
-}));
 vi.mock('@/server/integrations/ai/cleanupAiRuntimeState', () => ({
   cleanupAiRuntimeState: (...args: unknown[]) => cleanupAiRuntimeStateMock(...args),
 }));

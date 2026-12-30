@@ -8,6 +8,20 @@ vi.mock('@/server/domains/fever/repositories/feverBatchReadRepo', () => ({ listB
 vi.mock('@/server/infra/logging/userOperationLogger', () => ({ writeUserOperationStartedLog: mocks.started, writeUserOperationSucceededLog: mocks.succeeded, writeUserOperationFailedLog: mocks.failed }));
 beforeEach(() => { Object.values(mocks).forEach(m => m.mockReset()); mocks.session.mockResolvedValue({ userId: '2' }); });
 describe('批量已读 API', () => {
+  it('截断或误拼的单源请求不能退化为全局已读', async () => {
+    const { POST } = await import('@/app/api/articles/mark-all-read/route');
+    mocks.start.mockResolvedValue({ updatedCount: 0, task: null });
+    const post = (body: string) => POST(new Request('http://localhost/api/articles/mark-all-read', { method: 'POST', body }));
+    const payload = JSON.stringify({ feedId: '123' });
+    const prefixes = Array.from(payload, (_, i) => payload.slice(0, i));
+    for (const body of [...prefixes, '{"feedID":"123"}', 'null', '[]', '{"feedId":0}']) {
+      expect((await post(body)).status, body).toBe(400);
+    }
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect((await post('{}')).status).toBe(200);
+    expect(mocks.start).toHaveBeenCalledWith(pool, { userId: '2', feedId: undefined });
+  });
+
   it('立即返回 202 和后台任务，不宣告整个批次成功', async () => {
     mocks.start.mockResolvedValue({ updatedCount: 3, task: { id: '7', status: 'queued' } });
     const { POST } = await import('@/app/api/articles/mark-all-read/route');
