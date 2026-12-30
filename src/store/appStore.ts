@@ -306,13 +306,14 @@ function resolveCategoryTarget(categories: Category[], input: string): Category 
 }
 
 function hasArticleDetails(article?: Article): boolean {
+  // 列表快照也带摘要会话，不能据此跳过详情缓存，否则合并新文章时会重新下载正文。
   return Boolean(
     article?.content ||
       article?.aiSummary ||
-      article?.aiSummarySession !== undefined ||
       article?.aiTranslationZhHtml ||
       article?.aiTranslationBilingualHtml ||
-      article?.aiDigestSources?.length,
+      article?.aiDigestSources?.length ||
+      article?.mediaAttachments?.length,
   );
 }
 
@@ -352,6 +353,11 @@ function mergeSnapshotArticleWithExistingDetails(
     aiTranslationZhHtml: detailArticle.aiTranslationZhHtml,
     aiTranslationBilingualHtml: detailArticle.aiTranslationBilingualHtml,
     aiDigestSources: detailArticle.aiDigestSources,
+    mediaAttachments: detailArticle.mediaAttachments,
+    bodyTranslationEligible: snapshotArticle.bodyTranslationEligible ?? detailArticle.bodyTranslationEligible,
+    bodyTranslationBlockedReason: snapshotArticle.bodyTranslationEligible === undefined
+      ? detailArticle.bodyTranslationBlockedReason
+      : snapshotArticle.bodyTranslationBlockedReason,
   };
 }
 
@@ -663,6 +669,20 @@ async function pollFeedSnapshotUntilArticlesAppear(
       if (get().selectedView !== feedId) return;
     }
 
+    // 首次及超时时同步侧栏和抓取错误。等待入库期间只探测一条可见文章。
+    if (attempt > 0 && attempt < ADD_FEED_SNAPSHOT_POLL_MAX_ATTEMPTS - 1) {
+      try {
+        const snapshot = await getReaderSnapshot(
+          { ...buildSnapshotRequestInput(get(), feedId), mode: 'updates', limit: 1 },
+          { notifyOnError: false },
+        );
+        if (get().selectedView !== feedId) return;
+        if (!snapshot.articles.items.length) continue;
+      } catch {
+        // 短暂网络故障不打断新订阅的后台刷新。
+        continue;
+      }
+    }
     await get().loadSnapshot({ view: feedId });
 
     if (get().selectedView !== feedId) return;

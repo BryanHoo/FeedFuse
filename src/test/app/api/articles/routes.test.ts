@@ -5,6 +5,7 @@ const poolReleaseMock = vi.fn();
 const pool = { query: poolQueryMock, connect: async () => pool, release: poolReleaseMock };
 
 const getArticleByIdMock = vi.fn();
+const articleExistsMock = vi.fn();
 const listArticleMediaAttachmentsMock = vi.fn();
 const setArticleReadMock = vi.fn();
 const setArticleStarredMock = vi.fn();
@@ -61,34 +62,7 @@ vi.mock('@/server/infra/db/pool', () => ({
 }));
 
 vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
-  listArticleMediaAttachments: (...args: unknown[]) => listArticleMediaAttachmentsMock(...args),
-  setArticleRead: (...args: unknown[]) => setArticleReadMock(...args),
-  setArticleStarred: (...args: unknown[]) => setArticleStarredMock(...args),
-  markAllRead: (...args: unknown[]) => markAllReadMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
-  listArticleMediaAttachments: (...args: unknown[]) => listArticleMediaAttachmentsMock(...args),
-  setArticleRead: (...args: unknown[]) => setArticleReadMock(...args),
-  setArticleStarred: (...args: unknown[]) => setArticleStarredMock(...args),
-  markAllRead: (...args: unknown[]) => markAllReadMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
-  listArticleMediaAttachments: (...args: unknown[]) => listArticleMediaAttachmentsMock(...args),
-  setArticleRead: (...args: unknown[]) => setArticleReadMock(...args),
-  setArticleStarred: (...args: unknown[]) => setArticleStarredMock(...args),
-  markAllRead: (...args: unknown[]) => markAllReadMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
-  listArticleMediaAttachments: (...args: unknown[]) => listArticleMediaAttachmentsMock(...args),
-  setArticleRead: (...args: unknown[]) => setArticleReadMock(...args),
-  setArticleStarred: (...args: unknown[]) => setArticleStarredMock(...args),
-  markAllRead: (...args: unknown[]) => markAllReadMock(...args),
-}));
-vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
+  articleExists: (...args: unknown[]) => articleExistsMock(...args),
   getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
   listArticleMediaAttachments: (...args: unknown[]) => listArticleMediaAttachmentsMock(...args),
   setArticleRead: (...args: unknown[]) => setArticleReadMock(...args),
@@ -283,6 +257,7 @@ describe('/api/articles', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     getArticleByIdMock.mockReset();
+    articleExistsMock.mockResolvedValue(true);
     setArticleReadMock.mockReset();
     setArticleStarredMock.mockReset();
     markAllReadMock.mockReset();
@@ -633,6 +608,24 @@ describe('/api/articles', () => {
     expect(json.data.aiTranslationZhHtml).toContain('/api/media/image?');
   });
 
+  it.each([
+    ['<p>full</p>', '<p>bilingual</p>', null, null],
+    [challengeContentHtml, '  ', '<p>rss</p>', '<p>zh</p>'],
+  ])('compact detail preserves usable fallbacks for %s', async (full, bilingual, rss, zh) => {
+    getArticleByIdMock.mockResolvedValue({
+      id: articleId, contentHtml: '<p>rss</p>', contentFullHtml: full,
+      aiTranslationBilingualHtml: bilingual, aiTranslationZhHtml: '<p>zh</p>',
+    });
+    const { GET } = await import('@/app/api/articles/[id]/route');
+    const res = await GET(new Request(`http://localhost/api/articles/${articleId}?compact=true`), {
+      params: Promise.resolve({ id: articleId }),
+    });
+    expect((await res.json()).data).toMatchObject({
+      contentHtml: rss, contentFullHtml: rss ? null : full,
+      aiTranslationBilingualHtml: bilingual, aiTranslationZhHtml: zh,
+    });
+  });
+
   it('GET keeps article html images unchanged when IMAGE_PROXY_SECRET is missing', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://example');
 
@@ -819,39 +812,18 @@ describe('/api/articles', () => {
     expect(json.error.code).toBe('not_found');
   });
 
-  it('GET /:id/tasks returns idle when no task rows', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
+  it('returns 404 for inaccessible articles without loading tasks', async () => {
+    articleExistsMock.mockResolvedValue(false);
+    const { GET } = await import('@/app/api/articles/[id]/tasks/route');
+    const res = await GET(new Request(`http://localhost/api/articles/${articleId}/tasks`), {
+      params: Promise.resolve({ id: articleId }),
     });
+    expect(res.status).toBe(404);
+    expect(articleExistsMock).toHaveBeenCalledWith(pool, articleId, '1');
+    expect(getArticleTasksByArticleIdMock).not.toHaveBeenCalled();
+  });
+
+  it('GET /:id/tasks returns idle when no task rows', async () => {
     getArticleTasksByArticleIdMock.mockResolvedValue([]);
 
     const mod = await import('../../../../app/api/articles/[id]/tasks/route');
@@ -867,38 +839,6 @@ describe('/api/articles', () => {
   });
 
   it('GET /:id/tasks returns rawErrorMessage for failed tasks', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
     getArticleTasksByArticleIdMock.mockResolvedValue([
       {
         type: 'ai_translate',
@@ -1449,28 +1389,6 @@ describe('/api/articles', () => {
   });
 
   it('GET /:id/ai-summary returns active summary session snapshot', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
     getActiveAiSummarySessionByArticleIdMock.mockResolvedValue({
       id: 'summary-session-id-1',
       articleId,
@@ -2115,38 +2033,6 @@ describe('/api/articles', () => {
   });
 
   it('GET /:id/ai-translate returns session snapshot with segments', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<p>rss</p>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-1',
       articleId,
@@ -3171,38 +3057,6 @@ describe('/api/articles', () => {
   });
 
   it('POST /:id/ai-translate/segments/:index/retry retries failed segment only', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<article><p>A</p><p>B</p></article>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-1',
       articleId,
@@ -3273,38 +3127,6 @@ describe('/api/articles', () => {
   });
 
   it('POST /:id/ai-translate/segments/:index/retry returns no-op for succeeded segment', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId,
-      dedupeKey: 'guid:1',
-      title: 'Hello',
-      titleOriginal: 'Hello',
-      titleZh: null,
-      titleTranslationModel: null,
-      titleTranslationAttempts: 0,
-      titleTranslationError: null,
-      titleTranslatedAt: null,
-      link: 'https://example.com/a',
-      author: null,
-      publishedAt: null,
-      contentHtml: '<article><p>A</p></article>',
-      contentFullHtml: null,
-      contentFullFetchedAt: null,
-      contentFullError: null,
-      contentFullSourceUrl: null,
-      aiSummary: null,
-      aiSummaryModel: null,
-      aiSummarizedAt: null,
-      aiTranslationBilingualHtml: null,
-      aiTranslationZhHtml: null,
-      aiTranslationModel: null,
-      aiTranslatedAt: null,
-      summary: null,
-      isRead: false,
-      readAt: null,
-      isStarred: false,
-      starredAt: null,
-    });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-1',
       articleId,

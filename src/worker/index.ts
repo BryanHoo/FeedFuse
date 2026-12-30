@@ -296,7 +296,6 @@ export async function fetchAndIngestFeed(
   }
 
   const settings = await deps.getAppSettings(pool);
-  const uiSettings = normalizePersistedSettings(await deps.getUiSettings(pool, feed.userId));
   const fetchedAt = new Date();
 
   let status: number | null = null;
@@ -341,6 +340,12 @@ export async function fetchAndIngestFeed(
     // 只为新条目清洗正文和开启事务；并发抓取仍由插入时的唯一约束兜底。
     const keys = parsed.items.map(buildDedupeKey);
     const seen = await deps.listExistingArticleDedupeKeys(pool, { userId: feed.userId, feedId, keys });
+    // 304 或整批重复时无需读取用户过滤与保留设置，仍由 finally 记录本轮缓存标记。
+    if (keys.every(key => seen.has(key))) {
+      processedSuccessfully = true;
+      return { inserted: 0, errorMessage: null };
+    }
+    const uiSettings = normalizePersistedSettings(await deps.getUiSettings(pool, feed.userId));
     for (const [index, item] of parsed.items.entries()) {
       const dedupeKey = keys[index];
       if (seen.has(dedupeKey)) continue;

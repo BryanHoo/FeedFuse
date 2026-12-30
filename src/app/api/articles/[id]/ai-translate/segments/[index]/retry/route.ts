@@ -4,7 +4,7 @@ import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
 import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
-import { getArticleById } from '@/server/domains/articles/repositories/articlesRepo';
+import { articleExists } from '@/server/domains/articles/repositories/articlesRepo';
 import {
   getTranslationSessionByArticleId,
   listTranslationSegmentsBySessionId,
@@ -54,8 +54,9 @@ export async function POST(
     const segmentIndex = paramsParsed.data.index;
     const pool = getPool();
 
-    const article = await getArticleById(pool, articleId, session.userId);
-    if (!article) return fail(new NotFoundError('Article not found'));
+    if (!await articleExists(pool, articleId, session.userId)) {
+      return fail(new NotFoundError('Article not found'));
+    }
 
     const translationSession = await getTranslationSessionByArticleId(pool, articleId, session.userId);
     if (!translationSession) return fail(new NotFoundError('Translation session not found'));

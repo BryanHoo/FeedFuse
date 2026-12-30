@@ -80,6 +80,9 @@ describe('buildArticleListDerivedState', () => {
     expect(result.totalVirtualHeight).toBe(
       ARTICLE_SECTION_ROW_HEIGHT + ARTICLE_CARD_ROW_HEIGHT * 2,
     );
+    expect(result.virtualRows.map(row => row.offset)).toEqual([
+      0, ARTICLE_SECTION_ROW_HEIGHT, ARTICLE_SECTION_ROW_HEIGHT + ARTICLE_CARD_ROW_HEIGHT,
+    ]);
   });
 
   it('为智能报告视图筛选文章，并优先使用 previewImage 生成预览图索引', () => {
@@ -138,7 +141,7 @@ describe('buildArticleListDerivedState', () => {
 
   it('uses list row height when displayMode=list', () => {
     const result = buildArticleListDerivedState({
-      articles: [createArticle()],
+      articles: [createArticle({ previewImage: 'https://example.com/preview.jpg' })],
       selectedView: 'all',
       selectedArticleId: null,
       displayMode: 'list',
@@ -152,5 +155,6 @@ describe('buildArticleListDerivedState', () => {
       ARTICLE_SECTION_ROW_HEIGHT,
       ARTICLE_LIST_ROW_HEIGHT,
     ]);
+    expect(result.previewImageCandidates.size).toBe(0);
   });
 });

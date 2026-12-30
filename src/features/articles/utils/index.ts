@@ -13,6 +13,7 @@ export {
   type ArticleOutlineViewport,
 } from './articleOutline';
 export {
+  type ArticleVirtualAnchorRow,
   getArticleVirtualAnchorCompensation,
   getArticleVirtualWindow,
 } from './articleVirtualWindow';

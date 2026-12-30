@@ -12,6 +12,7 @@ import { ok, fail } from '@/server/infra/http/apiResponse';
 import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
 import {
+  articleExists,
   getArticleById,
   listArticleMediaAttachments,
 } from '@/server/domains/articles/repositories/articlesRepo';
@@ -111,8 +112,9 @@ export async function GET(
 
     const articleId = paramsParsed.data.id;
     const pool = getPool();
-    const article = await getArticleById(pool, articleId, authSession.userId);
-    if (!article) return fail(new NotFoundError('Article not found'));
+    if (!await articleExists(pool, articleId, authSession.userId)) {
+      return fail(new NotFoundError('Article not found'));
+    }
 
     const summarySession = await getActiveAiSummarySessionByArticleId(
       pool,

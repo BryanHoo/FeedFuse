@@ -243,7 +243,8 @@ export default function ArticleView({
   const hasImmersiveSegments = immersiveTranslation.segments.length > 0;
   const hasAiTranslationContent =
     hasLegacyAiTranslationContent || hasImmersiveSegments;
-  const bodyTranslationEligible = article?.bodyTranslationEligible !== false;
+  // 精简列表没有翻译资格，详情返回前不能提前自动发起翻译。
+  const bodyTranslationEligible = article?.bodyTranslationEligible ?? Boolean(article?.content);
   // AI digest articles are already synthesized content, so fulltext/translation actions stay disabled.
   const isAiDigestArticle = (feed?.kind ?? "rss") === "ai_digest";
   // 播客文章只提供播放与导出，不开放全文、摘要和翻译入口。

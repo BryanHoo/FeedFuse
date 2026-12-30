@@ -1,4 +1,5 @@
 import type { Article, Feed, ViewType } from '../../../types';
+import type { ArticleVirtualAnchorRow } from './articleVirtualWindow';
 import { AI_DIGEST_VIEW_ID } from '@/lib/reader/view';
 import { getArticleSectionHeading, getLocalDayKey } from '../../../utils/date';
 
@@ -17,10 +18,8 @@ export interface ArticleSection {
   articles: Article[];
 }
 
-export interface ArticleVirtualRow {
-  key: string;
+export interface ArticleVirtualRow extends ArticleVirtualAnchorRow {
   type: 'section' | 'article';
-  height: number;
   articleId: string | null;
   sectionKey: string;
   sectionTitle: string;
@@ -128,6 +127,7 @@ export function buildArticleListDerivedState(
   const previewImageByArticleId = new Map<string, ArticlePreviewImage>();
   const previewImageCandidates = new Map<string, string>();
   let currentSection: ArticleSection | null = null;
+  // 构建分组时同时记录每行起点，滚动和锚点补偿都可直接复用。
   let totalVirtualHeight = 0;
   const articleRowHeight =
     input.displayMode === 'list' ? ARTICLE_LIST_ROW_HEIGHT : ARTICLE_CARD_ROW_HEIGHT;
@@ -149,6 +149,7 @@ export function buildArticleListDerivedState(
       virtualRows.push({
         key: `section:${sectionKey}`,
         type: 'section',
+        offset: totalVirtualHeight,
         height: ARTICLE_SECTION_ROW_HEIGHT,
         articleId: null,
         sectionKey,
@@ -162,6 +163,7 @@ export function buildArticleListDerivedState(
     virtualRows.push({
       key: `article:${article.id}`,
       type: 'article',
+      offset: totalVirtualHeight,
       height: articleRowHeight,
       articleId: article.id,
       sectionKey,
@@ -170,8 +172,8 @@ export function buildArticleListDerivedState(
     });
     totalVirtualHeight += articleRowHeight;
 
-    // 隐藏时不生成预览索引，避免中栏继续预加载缩略图。
-    if (input.hideArticleListImages) continue;
+    // 纯列表及隐藏图片时无需扫描正文或生成预览索引。
+    if (input.displayMode === 'list' || input.hideArticleListImages) continue;
 
     const previewImage = article.previewImage ?? getPreviewImage(article.content);
     if (!previewImage) {

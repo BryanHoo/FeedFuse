@@ -48,6 +48,22 @@ describe('lightweight reader snapshots', () => {
     expect(query.mock.calls).toHaveLength(2);
   });
 
+  it('omits body columns and defers translation checks only for compact pages', async () => {
+    query.mockResolvedValue({ rows: [{ id: '9', title: '标题', titleOriginal: '标题', publishedAt }] });
+    const compact = await GET(new Request(url + '&mode=page&compact=true'));
+    const [article] = (await compact.json()).data.articles.items;
+    expect(article).toMatchObject({ id: '9', title: '标题', aiSummarySession: null });
+    expect(article).not.toHaveProperty('bodyTranslationEligible');
+    expect(article).not.toHaveProperty('titleOriginal');
+    const sql = query.mock.calls.find(([statement]) => statement.includes('preview_image_url'))![0];
+    expect(sql).not.toMatch(/as "(contentHtml|contentFullHtml)"/);
+
+    const legacy = await GET(new Request(url + '&mode=page'));
+    expect((await legacy.json()).data.articles.items[0]).toMatchObject({
+      bodyTranslationEligible: true, titleOriginal: '标题',
+    });
+  });
+
   it('rejects unknown modes before querying', async () => {
     const res = await GET(new Request(url + '&mode=unknown'));
     expect(res.status).toBe(400);

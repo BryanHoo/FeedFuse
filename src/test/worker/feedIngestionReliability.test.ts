@@ -39,6 +39,16 @@ function setup() {
 }
 
 describe('RSS ingestion reliability', () => {
+  it.each([200, 304])('skips user settings when HTTP %s brings no new items', async (status) => {
+    const { deps, run } = setup();
+    deps.fetchFeedXml.mockResolvedValue({ status, xml: status === 304 ? null : '<rss />', etag: 'new', lastModified: null });
+    deps.listExistingArticleDedupeKeys.mockResolvedValue(new Set(['guid:item-1']));
+    expect(await run()).toEqual({ inserted: 0, errorMessage: null });
+    expect(deps.getUiSettings).not.toHaveBeenCalled();
+    expect(deps.recordFeedFetchResult).toHaveBeenCalledWith(expect.anything(), 'feed-1',
+      expect.objectContaining({ status, etag: 'new', error: null }));
+  });
+
   it('skips stored and repeated keys before cleaning HTML or starting transactions', async () => {
     const { deps, pool, boss, run } = setup();
     const parsed = await deps.parseFeed();

@@ -14,6 +14,7 @@ export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
   mode: z.enum(['full', 'page', 'updates']).default('full'),
+  compact: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
   view: z.string().optional().default('all'),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.string().optional(),
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const parsed = querySchema.safeParse({
       mode: url.searchParams.get('mode') ?? undefined,
+      compact: url.searchParams.get('compact') ?? undefined,
       view: url.searchParams.get('view') ?? undefined,
       limit: url.searchParams.get('limit') ?? undefined,
       cursor: url.searchParams.get('cursor') ?? undefined,

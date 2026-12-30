@@ -151,7 +151,7 @@ function resolvePatchOperation(input: {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const session = await requireApiSession();
@@ -173,11 +173,15 @@ export async function GET(
     if (!article) return fail(new NotFoundError('Article not found'));
 
     const usableFulltextHtml = getUsableFulltextHtml(article);
-    const articleWithUsableFulltext =
-      usableFulltextHtml === article.contentFullHtml
-        ? article
-        : { ...article, contentFullHtml: usableFulltextHtml };
-    const proxiedArticle = rewriteArticleHtmlFields(articleWithUsableFulltext);
+    const compact = new URL(request.url).searchParams.get('compact') === 'true';
+    // 与阅读器的正文和译文优先级一致，先排除验证页，再跳过备用 HTML 的图片改写与传输。
+    const proxiedArticle = rewriteArticleHtmlFields({
+      ...article,
+      contentFullHtml: usableFulltextHtml,
+      contentHtml: compact && usableFulltextHtml ? null : article.contentHtml,
+      aiTranslationZhHtml: compact && article.aiTranslationBilingualHtml?.trim()
+        ? null : article.aiTranslationZhHtml,
+    });
     const [aiSummarySession, aiDigestSources, mediaAttachments] = await Promise.all([
       getActiveAiSummarySessionByArticleId(pool, article.id, session.userId),
       listAiDigestRunSourcesByArticleId(pool, article.id, session.userId),

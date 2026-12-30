@@ -13,6 +13,7 @@ import {
 } from '@/server/integrations/ai/translationConfig';
 import { extractImmersiveSegments, hashSourceHtml } from '@/server/integrations/ai/immersiveTranslationSession';
 import {
+  articleExists,
   getArticleById,
   listArticleMediaAttachments,
   type ArticleRow,
@@ -116,8 +117,9 @@ export async function GET(
     const articleId = paramsParsed.data.id;
     const pool = getPool();
 
-    const article = await getArticleById(pool, articleId, authSession.userId);
-    if (!article) return fail(new NotFoundError('Article not found'));
+    if (!await articleExists(pool, articleId, authSession.userId)) {
+      return fail(new NotFoundError('Article not found'));
+    }
 
     const translationSession = await getTranslationSessionByArticleId(
       pool,

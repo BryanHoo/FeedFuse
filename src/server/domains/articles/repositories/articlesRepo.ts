@@ -318,6 +318,15 @@ export async function getArticleByFeedAndDedupeKey(
   return rows[0] ?? null;
 }
 
+// 任务轮询和 AI 会话接口只需确认归属，避免重复读取正文、全文和两份译文。
+export async function articleExists(pool: DbClient, id: string, userId: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    'select 1 from articles where id = $1 and user_id = $2',
+    [id, userId],
+  );
+  return rows.length > 0;
+}
+
 export async function getArticleById(
   pool: DbClient,
   id: string,

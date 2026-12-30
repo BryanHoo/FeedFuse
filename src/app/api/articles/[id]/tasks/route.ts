@@ -4,7 +4,7 @@ import { getPool } from '@/server/infra/db/pool';
 import { ok, fail } from '@/server/infra/http/apiResponse';
 import { NotFoundError, ValidationError } from '@/server/infra/http/errors';
 import { numericIdSchema } from '@/server/infra/http/idSchemas';
-import { getArticleById } from '@/server/domains/articles/repositories/articlesRepo';
+import { articleExists } from '@/server/domains/articles/repositories/articlesRepo';
 import { getArticleTasksByArticleId } from '@/server/domains/articles/repositories/articleTasksRepo';
 
 export const runtime = 'nodejs';
@@ -57,8 +57,9 @@ export async function GET(
     }
 
     const pool = getPool();
-    const article = await getArticleById(pool, paramsParsed.data.id, session.userId);
-    if (!article) return fail(new NotFoundError('Article not found'));
+    if (!await articleExists(pool, paramsParsed.data.id, session.userId)) {
+      return fail(new NotFoundError('Article not found'));
+    }
 
     const rows = await getArticleTasksByArticleId(pool, paramsParsed.data.id, session.userId);
     const byType = new Map(rows.map((row) => [row.type, row]));

@@ -372,6 +372,21 @@ describe('ArticleView ai translate', () => {
     });
   });
 
+  it('waits for article details before starting automatic translation', async () => {
+    const api = await import('@/lib/api/apiClient');
+    const { useAppStore } = await import('../../../store/appStore');
+    await seedArticleViewState({ content: '', bodyTranslateOnOpenEnabled: true });
+    const { default: ArticleView } = await import('../../../features/articles/components/ArticleView');
+    render(<ArticleView />);
+    expect(screen.queryByRole('button', { name: '翻译' })).not.toBeInTheDocument();
+    expect(api.enqueueArticleAiTranslate).not.toHaveBeenCalled();
+
+    act(() => useAppStore.setState(({ articles }) => ({
+      articles: [{ ...articles[0], content: '<p>A</p><p>B</p>', bodyTranslationEligible: true }],
+    })));
+    await waitFor(() => expect(api.enqueueArticleAiTranslate).toHaveBeenCalledTimes(1));
+  });
+
   it('does not render translate button when bodyTranslationEligible is false', async () => {
     const apiClient = await import('@/lib/api/apiClient');
     await seedArticleViewState({

@@ -69,6 +69,7 @@ function serializeCursorPublishedAt(value: unknown): string {
 
 interface ReaderSnapshotInput {
   view: string;
+  compact?: boolean;
   userId?: string;
   cursor?: string | null;
   limit?: number;
@@ -137,7 +138,7 @@ export interface ReaderSnapshotArticleItem {
   id: string;
   feedId: string;
   title: string;
-  titleOriginal: string | null;
+  titleOriginal?: string | null;
   titleZh: string | null;
   summary: string | null;
   previewImage: string | null;
@@ -150,8 +151,8 @@ export interface ReaderSnapshotArticleItem {
   isRead: boolean;
   isStarred: boolean;
   remoteSource: 'fever' | null;
-  bodyTranslationEligible: boolean;
-  bodyTranslationBlockedReason: string | null;
+  bodyTranslationEligible?: boolean;
+  bodyTranslationBlockedReason?: string | null;
   aiSummarySession: {
     id: string;
     status: 'queued' | 'running' | 'succeeded' | 'failed';
@@ -225,9 +226,15 @@ type ArticleQueryRow = ReaderSnapshotArticleItem & {
 async function queryArticleRows(
   pool: Pool,
   { whereSql, params, limit }: ReturnType<typeof buildArticleFilter>,
+  compact: boolean,
 ): Promise<ArticleQueryRow[]> {
   const queryParams = [...params, limit + 1];
   const limitParamIndex = queryParams.length;
+  // 阅读器打开详情时才判断翻译资格。列表保留首图回退，但不把整页正文传到 Node。
+  const translationColumns = compact ? '' : `
+        articles.source_language as "sourceLanguage",
+        articles.content_html as "contentHtml",
+        articles.content_full_html as "contentFullHtml",`;
 
   const { rows } = await pool.query<ArticleQueryRow>(
     `
@@ -249,9 +256,7 @@ async function queryArticleRows(
         articles.filter_status as "filterStatus",
         articles.is_filtered as "isFiltered",
         articles.filtered_by as "filteredBy",
-        articles.source_language as "sourceLanguage",
-        articles.content_html as "contentHtml",
-        articles.content_full_html as "contentFullHtml",
+        ${translationColumns}
         articles.is_read as "isRead",
         articles.is_starred as "isStarred",
         case when feeds.provider = 'fever' then 'fever' else null end as "remoteSource",
@@ -389,7 +394,7 @@ export async function getReaderArticlePage(
   const filter = buildArticleFilter(input);
   const { limit } = filter;
   const [queriedRows, totalCount] = await Promise.all([
-    queryArticleRows(pool, filter),
+    queryArticleRows(pool, filter, input.compact === true),
     // 列表总数包含游标之前的文章，不能套用当前页的游标条件。
     queryArticleTotalCount(pool, input),
   ]);
@@ -423,7 +428,7 @@ export async function getReaderArticlePage(
           aiSummarySessionUpdatedAt,
           ...rest
         } = item;
-        const eligibility = evaluateArticleBodyTranslationEligibility({
+        const eligibility = input.compact ? undefined : evaluateArticleBodyTranslationEligibility({
           sourceLanguage,
           contentHtml,
           contentFullHtml,
@@ -432,10 +437,11 @@ export async function getReaderArticlePage(
         void sortPublishedAt;
         return {
           ...rest,
+          titleOriginal: input.compact && rest.titleOriginal === rest.title ? undefined : rest.titleOriginal,
           summary: normalizeSnapshotSummary(rest.summary),
           previewImage: rewritePreviewImage(rest.previewImage),
-          bodyTranslationEligible: eligibility.bodyTranslationEligible,
-          bodyTranslationBlockedReason: eligibility.bodyTranslationBlockedReason,
+          bodyTranslationEligible: eligibility?.bodyTranslationEligible,
+          bodyTranslationBlockedReason: eligibility?.bodyTranslationBlockedReason,
           aiSummarySession:
             aiSummarySessionId &&
             aiSummarySessionStatus &&

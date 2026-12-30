@@ -36,6 +36,10 @@ function setupImagePreloadMock() {
     onerror: ((event: Event) => void) | null = null;
     src = '';
 
+    removeAttribute(name: string) {
+      if (name === 'src') this.src = '';
+    }
+
     triggerLoad() {
       this.onload?.(new Event('load'));
     }
@@ -87,14 +91,14 @@ function setupIntersectionObserverMock() {
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver as unknown as typeof IntersectionObserver);
 
   return {
-    triggerIntersect(articleIds: string[]) {
+    triggerIntersect(articleIds: string[], isIntersecting = true) {
       callback(
         articleIds
           .map((articleId) => targets.get(articleId))
           .filter((target): target is Element => Boolean(target))
           .map((target) => ({
             target,
-            isIntersecting: true,
+            isIntersecting,
           }) as IntersectionObserverEntry),
         {} as IntersectionObserver,
       );
@@ -815,6 +819,45 @@ describe('ArticleList', () => {
       await waitFor(() => {
         expect(preload.instances).toHaveLength(3);
       });
+    } finally {
+      preload.restore();
+      observer.restore();
+    }
+  });
+
+  it('drops queued thumbnails outside the viewport and stops preloading on unmount', () => {
+    const preload = setupImagePreloadMock();
+    const observer = setupIntersectionObserverMock();
+    useAppStore.setState({ articles: createSeedArticles(8) });
+    try {
+      const { unmount } = renderWithNotifications();
+      act(() => observer.triggerIntersect(['article-0', 'article-1', 'article-2', 'article-3', 'article-4']));
+      act(() => observer.triggerIntersect(['article-2'], false));
+      act(() => preload.instances[0].triggerLoad());
+      expect(preload.instances.map(image => image.src)).toEqual([
+        'https://example.com/0.jpg', 'https://example.com/1.jpg', 'https://example.com/3.jpg',
+      ]);
+      unmount();
+      act(() => preload.instances[1].triggerLoad());
+      expect(preload.instances).toHaveLength(3);
+      expect(preload.instances[1].src).toBe('');
+    } finally {
+      preload.restore();
+      observer.restore();
+    }
+  });
+
+  it('observes cards mounted after scrolling and ignores old pending thumbnails', () => {
+    const preload = setupImagePreloadMock();
+    const observer = setupIntersectionObserverMock();
+    useAppStore.setState({ articles: createSeedArticles(100) });
+    try {
+      const { container } = renderWithNotifications();
+      act(() => observer.triggerIntersect(['article-0', 'article-1', 'article-2']));
+      fireEvent.scroll(getScrollContainer(container), { target: { scrollTop: 5200 } });
+      act(() => observer.triggerIntersect(['article-50']));
+      act(() => preload.instances[0].triggerLoad());
+      expect(preload.instances.at(-1)?.src).toBe('https://example.com/50.jpg');
     } finally {
       preload.restore();
       observer.restore();
@@ -1621,7 +1664,7 @@ describe('ArticleList', () => {
     expect(screen.getByText('0 篇')).toBeInTheDocument();
   });
 
-  it('shows only AI digest articles and supports unread toggle in 智能报告 smart view', () => {
+  it('shows only AI digest articles and supports unread toggle in 智能报告 smart view', async () => {
     useAppStore.setState({
       feeds: [
         {
@@ -1665,7 +1708,7 @@ describe('ArticleList', () => {
           id: 'digest-article-1',
           feedId: 'digest-1',
           title: 'Digest Article A',
-          content: '',
+          content: '<p>Digest Article A</p>',
           summary: 'Summary',
           publishedAt: new Date('2026-02-24T00:00:00.000Z').toISOString(),
           link: 'https://example.com/digest-a',
@@ -1698,9 +1741,15 @@ describe('ArticleList', () => {
     expect(screen.getByRole('button', { name: TOGGLE_UNREAD_ONLY_LABEL })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: MARK_ALL_AS_READ_LABEL })).not.toBeInTheDocument();
 
+    const { feeds, articles } = useAppStore.getState();
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      ok: true, data: { categories: [], feeds, articles: { items: [articles[1]], totalCount: 1, nextCursor: null } },
+    }));
     fireEvent.click(screen.getByRole('button', { name: TOGGLE_UNREAD_ONLY_LABEL }));
+    await waitFor(() => expect(useAppStore.getState().snapshotLoading).toBe(false));
 
     expect(screen.getByRole('button', { name: SHOW_ALL_ARTICLES_LABEL })).toBeInTheDocument();
+    expect(screen.getByText('Digest Article A')).toBeInTheDocument();
     expect(screen.queryByText('Digest Article Read')).not.toBeInTheDocument();
   });
 

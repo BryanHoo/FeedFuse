@@ -44,6 +44,7 @@ import { useHydratedSelectedView } from "../../../hooks";
 import { buildArticleListDerivedState } from "../utils";
 import { getFilteredReasonLabel } from "../utils";
 import {
+  type ArticleVirtualAnchorRow,
   getArticleVirtualAnchorCompensation,
   getArticleVirtualWindow,
 } from "../utils";
@@ -138,7 +139,7 @@ const LOAD_MORE_FOOTER_CLASS_NAME = "flex justify-center px-4 py-3 text-center";
 const LOAD_MORE_HINT_CLASS_NAME = "text-xs text-muted-foreground";
 const SELECTED_ARTICLE_ROW_CLASS_NAME =
   "border border-transparent bg-[color-mix(in_oklab,var(--color-primary)_11%,white_89%)] [&_[data-selected-row-feed]]:text-foreground/72 [&_[data-selected-row-time]]:text-foreground/72 [&_[data-selected-row-title]]:text-foreground dark:border-[rgba(94,106,210,0.26)] dark:!bg-[var(--reader-pane-active-strong)] dark:[&_[data-selected-row-feed]]:text-foreground/78 dark:[&_[data-selected-row-time]]:text-foreground/78 dark:[&_[data-selected-row-title]]:text-foreground";
-type PreviewImageStatus = "loading" | "ready" | "failed";
+type PreviewImageStatus = "ready" | "failed";
 const unreadSignalDotClassName =
   "h-2 w-2 rounded-full bg-[color-mix(in_oklab,var(--color-primary)_70%,white_30%)] ring-2 ring-background/95 dark:bg-[color-mix(in_oklab,var(--color-primary)_90%,white_10%)] dark:ring-[rgba(5,5,6,0.96)]";
 const unreadSignalTimeClassName =
@@ -154,6 +155,12 @@ function areSetsEqual(left: Set<string>, right: Set<string>) {
     if (!right.has(value)) return false;
   }
   return true;
+}
+
+function cancelPreviewPreload(image: HTMLImageElement) {
+  image.onload = null;
+  image.onerror = null;
+  image.removeAttribute("src");
 }
 
 function shouldShowFilteredBadge(input: { filterStatus?: string; isFiltered?: boolean }) {
@@ -209,14 +216,12 @@ export default function ArticleList({
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const articleCardRefs = useRef(new Map<string, HTMLButtonElement>());
-  const previousVirtualRowsRef = useRef<Array<{ key: string; height: number }>>([]);
+  const previousVirtualRowsRef = useRef<ArticleVirtualAnchorRow[]>([]);
   const [previewImageStatuses, setPreviewImageStatuses] = useState<Map<string, PreviewImageStatus>>(
     () => new Map(),
   );
   const [activePreviewImageKeys, setActivePreviewImageKeys] = useState<Set<string>>(() => new Set());
-  const preloadQueueRef = useRef<string[]>([]);
-  const preloadInFlightRef = useRef(new Set<string>());
-  const previewImageStatusesRef = useRef(previewImageStatuses);
+  const preloadInFlightRef = useRef(new Map<string, HTMLImageElement>());
   const cardTitleRefs = useRef(new Map<string, HTMLHeadingElement>());
   const [wrappedCardTitleArticleIds, setWrappedCardTitleArticleIds] = useState<Set<string>>(
     () => new Set(),
@@ -319,25 +324,23 @@ export default function ArticleList({
     unreadCount,
     virtualRows,
   } = derivedState;
-  const rowHeights = useMemo(() => virtualRows.map((row) => row.height), [virtualRows]);
   const effectiveViewportHeight = viewportHeight || scrollContainerRef.current?.clientHeight || 768;
   const virtualWindow = useMemo(
     () =>
       getArticleVirtualWindow({
-        rowHeights,
+        rows: virtualRows,
         scrollTop,
         viewportHeight: effectiveViewportHeight,
         overscan: VIRTUAL_OVERSCAN,
       }),
-    [effectiveViewportHeight, rowHeights, scrollTop],
+    [effectiveViewportHeight, virtualRows, scrollTop],
   );
-  const visibleRows = useMemo(() => {
-    if (virtualWindow.endIndex < virtualWindow.startIndex) {
-      return [];
-    }
-
-    return virtualRows.slice(virtualWindow.startIndex, virtualWindow.endIndex + 1);
-  }, [virtualRows, virtualWindow]);
+  const { startIndex, endIndex } = virtualWindow;
+  // 只有窗口跨过行边界才重新测量标题和监听缩略图。
+  const visibleRows = useMemo(
+    () => virtualRows.slice(startIndex, endIndex + 1),
+    [virtualRows, startIndex, endIndex],
+  );
 
   useEffect(() => {
     if (!showUnreadFilterActive) {
@@ -357,20 +360,34 @@ export default function ArticleList({
   useEffect(() => {
     const root = scrollContainerRef.current;
     if (!root || previewImageByArticleId.size === 0 || typeof IntersectionObserver === "undefined") {
+      setActivePreviewImageKeys(previous => previous.size ? new Set() : previous);
       return;
     }
 
+    // 虚拟行会被直接卸载，不一定收到离开视口的通知，移除这些行尚未开始的预加载。
+    const mountedKeys = new Set<string>();
+    for (const id of articleCardRefs.current.keys()) {
+      const preview = previewImageByArticleId.get(id);
+      if (preview) mountedKeys.add(preview.key);
+    }
+    setActivePreviewImageKeys(previous => {
+      const next = new Set(Array.from(previous).filter(key => mountedKeys.has(key)));
+      return next.size === previous.size ? previous : next;
+    });
+
+    let disconnected = false;
     const observer = new IntersectionObserver(
       (entries) => {
+        if (disconnected) return;
         setActivePreviewImageKeys((previous) => {
           const next = new Set(previous);
 
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-
             const articleId = entry.target.getAttribute("data-article-id");
             const preview = articleId ? previewImageByArticleId.get(articleId) : undefined;
-            if (preview) next.add(preview.key);
+            if (!preview) continue;
+            if (entry.isIntersecting) next.add(preview.key);
+            else next.delete(preview.key);
           }
 
           return areSetsEqual(previous, next) ? previous : next;
@@ -386,8 +403,11 @@ export default function ArticleList({
       observer.observe(element);
     }
 
-    return () => observer.disconnect();
-  }, [previewImageByArticleId]);
+    return () => {
+      disconnected = true;
+      observer.disconnect();
+    };
+  }, [previewImageByArticleId, visibleRows]);
 
   useEffect(() => {
     previousVirtualRowsRef.current = [];
@@ -397,18 +417,14 @@ export default function ArticleList({
 
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
-    if (!container) {
-      previousVirtualRowsRef.current = virtualRows.map((row) => ({ key: row.key, height: row.height }));
-      return;
-    }
-
-    const nextRows = virtualRows.map((row) => ({ key: row.key, height: row.height }));
     const previousRows = previousVirtualRowsRef.current;
+    previousVirtualRowsRef.current = virtualRows;
+    if (!container) return;
 
-    if (previousRows.length > 0 && container.scrollTop > 0) {
+    if (previousRows !== virtualRows && container.scrollTop > 0) {
       const nextScrollTop = getArticleVirtualAnchorCompensation({
         previousRows,
-        nextRows,
+        nextRows: virtualRows,
         previousScrollTop: container.scrollTop,
       });
 
@@ -419,7 +435,6 @@ export default function ArticleList({
       }
     }
 
-    previousVirtualRowsRef.current = nextRows;
     const nextViewportHeight = container.clientHeight;
     if (nextViewportHeight > 0 && nextViewportHeight !== viewportHeight) {
       setViewportHeight(nextViewportHeight);
@@ -427,79 +442,53 @@ export default function ArticleList({
   }, [viewportHeight, virtualRows]);
 
   useEffect(() => {
-    const candidateKeys = new Set(previewImageCandidates.keys());
+    const inFlight = preloadInFlightRef.current;
+    return () => {
+      for (const image of inFlight.values()) cancelPreviewPreload(image);
+      inFlight.clear();
+    };
+  }, []);
 
-    setPreviewImageStatuses((previousStatuses) => {
-      let changed = false;
-      const nextStatuses = new Map<string, PreviewImageStatus>();
-
-      for (const [key, status] of previousStatuses) {
-        if (!candidateKeys.has(key)) {
-          changed = true;
-          continue;
-        }
-
-        nextStatuses.set(key, status);
+  useEffect(() => {
+    // 切换视图或隐藏预览时终止失效下载，避免旧回调占用新列表的并发名额。
+    for (const [key, image] of preloadInFlightRef.current) {
+      if (previewImageCandidates.has(key)) continue;
+      cancelPreviewPreload(image);
+      preloadInFlightRef.current.delete(key);
+    }
+    setPreviewImageStatuses(previous => {
+      let next = previous;
+      for (const key of previous.keys()) {
+        if (previewImageCandidates.has(key)) continue;
+        if (next === previous) next = new Map(previous);
+        next.delete(key);
       }
-
-      return changed ? nextStatuses : previousStatuses;
-    });
-
-    setActivePreviewImageKeys((previous) => {
-      const next = new Set(Array.from(previous).filter((key) => candidateKeys.has(key)));
-      return areSetsEqual(previous, next) ? previous : next;
-    });
-
-    preloadQueueRef.current = preloadQueueRef.current.filter((key) => candidateKeys.has(key));
-    preloadInFlightRef.current.forEach((key) => {
-      if (!candidateKeys.has(key)) preloadInFlightRef.current.delete(key);
+      return next;
     });
   }, [previewImageCandidates]);
 
   useEffect(() => {
-    previewImageStatusesRef.current = previewImageStatuses;
-  }, [previewImageStatuses]);
-
-  const pumpPreviewPreloadQueue = useCallback(() => {
-    while (
-      preloadInFlightRef.current.size < PREVIEW_PRELOAD_MAX_CONCURRENT &&
-      preloadQueueRef.current.length > 0
-    ) {
-      const key = preloadQueueRef.current.shift();
-      if (!key) continue;
-
-      const src = previewImageCandidates.get(key);
-      if (!src || previewImageStatusesRef.current.has(key)) continue;
-
-      preloadInFlightRef.current.add(key);
-      setPreviewImageStatuses((previous) => new Map(previous).set(key, "loading"));
-
-      const preloader = new Image();
-      preloader.decoding = "async";
-      preloader.fetchPriority = "low";
-      preloader.onload = () => {
-        preloadInFlightRef.current.delete(key);
-        setPreviewImageStatuses((previous) => new Map(previous).set(key, "ready"));
-        pumpPreviewPreloadQueue();
-      };
-      preloader.onerror = () => {
-        preloadInFlightRef.current.delete(key);
-        setPreviewImageStatuses((previous) => new Map(previous).set(key, "failed"));
-        pumpPreviewPreloadQueue();
-      };
-      preloader.src = src;
-    }
-  }, [previewImageCandidates]);
-
-  useEffect(() => {
+    // 仅从当前视口补充空闲名额，已离开的项目不再排队。下载结束后由状态变化继续调度。
+    const inFlight = preloadInFlightRef.current;
     for (const key of activePreviewImageKeys) {
-      const status = previewImageStatusesRef.current.get(key);
-      if (status || preloadInFlightRef.current.has(key) || preloadQueueRef.current.includes(key)) continue;
-      preloadQueueRef.current.push(key);
-    }
+      if (inFlight.size >= PREVIEW_PRELOAD_MAX_CONCURRENT) break;
+      const src = previewImageCandidates.get(key);
+      if (!src || previewImageStatuses.has(key) || inFlight.has(key)) continue;
 
-    pumpPreviewPreloadQueue();
-  }, [activePreviewImageKeys, pumpPreviewPreloadQueue]);
+      const image = new Image();
+      inFlight.set(key, image);
+      const finish = (status: PreviewImageStatus) => {
+        if (inFlight.get(key) !== image) return;
+        inFlight.delete(key);
+        setPreviewImageStatuses(previous => new Map(previous).set(key, status));
+      };
+      image.decoding = "async";
+      image.fetchPriority = "low";
+      image.onload = () => finish("ready");
+      image.onerror = () => finish("failed");
+      image.src = src;
+    }
+  }, [activePreviewImageKeys, previewImageCandidates, previewImageStatuses]);
 
   const getFeedTitle = (feedId: string) => feedTitleById.get(feedId) ?? "";
 
@@ -521,6 +510,10 @@ export default function ArticleList({
   const headerTitle =
     renderedSelectedView === AI_DIGEST_VIEW_ID ? "智能报告" : (selectedFeed?.title ?? "文章");
   const isAiDigestView = Boolean(selectedFeed && (selectedFeed.kind ?? "rss") === "ai_digest");
+  const filteredArticleIds = useMemo(
+    () => new Set(filteredArticles.map(article => article.id)),
+    [filteredArticles],
+  );
 
   useEffect(() => {
     if (effectiveDisplayMode !== "card") {
@@ -540,8 +533,6 @@ export default function ArticleList({
 
         measuredWrappedIds.set(articleId, titleElement.clientHeight > lineHeight + 0.5);
       }
-
-      const filteredArticleIds = new Set(filteredArticles.map((article) => article.id));
 
       setWrappedCardTitleArticleIds((previousWrappedIds) => {
         const nextWrappedIds = new Set<string>();
@@ -575,7 +566,7 @@ export default function ArticleList({
       window.removeEventListener("resize", measureWrappedTitles);
     };
     // Re-measure after preview images become visible because they shrink the text column width.
-  }, [effectiveDisplayMode, filteredArticles, previewImageStatuses, visibleRows]);
+  }, [effectiveDisplayMode, filteredArticleIds, previewImageStatuses, visibleRows]);
 
   const canRefresh = (() => {
     if (refreshing) return false;

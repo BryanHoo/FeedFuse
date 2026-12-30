@@ -605,6 +605,7 @@ export async function getReaderSnapshot<Mode extends keyof ReaderSnapshotRespons
   if (typeof input?.includeFiltered === 'boolean') {
     params.set('includeFiltered', String(input.includeFiltered));
   }
+  if (input?.mode !== 'updates') params.set('compact', 'true');
 
   const suffix = params.size > 0 ? `?${params.toString()}` : '';
   return requestApi<ReaderSnapshotResponses[Mode]>(`/api/reader/snapshot${suffix}`, undefined, options);
@@ -1139,7 +1140,7 @@ export async function getArticle(
   articleId: string,
   options?: RequestApiOptions,
 ): Promise<ArticleDto> {
-  return requestApi(`/api/articles/${encodeURIComponent(articleId)}`, undefined, options);
+  return requestApi(`/api/articles/${encodeURIComponent(articleId)}?compact=true`, undefined, options);
 }
 
 export type ArticleTaskType = 'fulltext' | 'ai_summary' | 'ai_translate';

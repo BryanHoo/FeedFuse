@@ -8,6 +8,7 @@ import {
 } from '@/server/domains/feeds/repositories/categoriesRepo';
 import { createFeed, deleteFeed, listFeeds, updateFeed } from '@/server/domains/feeds/repositories/feedsRepo';
 import {
+  articleExists,
   getArticleById,
   insertArticleIgnoreDuplicate,
   markAllRead,
@@ -79,6 +80,8 @@ describe.skipIf(!databaseUrl)('repositories (integration)', () => {
         title: 'Hello',
       });
       expect(first).not.toBeNull();
+      expect(await articleExists(pool, first!.id, '1')).toBe(true);
+      expect(await articleExists(pool, first!.id, '2')).toBe(false);
 
       const dup = await insertArticleIgnoreDuplicate(pool, {
         feedId: feed.id,

@@ -231,7 +231,7 @@ describe('appStore api integration', () => {
   });
 
   it('merges new articles while keeping loaded pages, current details and unread retention', async () => {
-    const first = createSnapshotArticle('100', 'feed-1', '第一页');
+    const first = { ...createSnapshotArticle('100', 'feed-1', '第一页'), aiSummarySession: null };
     const second = { ...createSnapshotArticle('99', 'feed-1', '第二页'), publishedAt: '2026-03-08T10:00:00.000Z' };
     const incoming = { ...createSnapshotArticle('101', 'feed-1', '新文章'), publishedAt: '2026-03-10T10:00:00.000Z' };
     fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true, data: createSnapshotPage({ items: [first], nextCursor: 'page-2', totalCount: 2 }) }));
@@ -251,6 +251,8 @@ describe('appStore api integration', () => {
     expect(state.articles.map(article => article.id)).toEqual(['101', '100', '99']);
     expect(state.selectedArticleId).toBe('100');
     expect(state.articleDetailCache['100'].content).toBe(detail.content);
+    expect(state.articles.find(article => article.id === '100')?.content).toBe(detail.content);
+    expect(fetchMock.mock.calls.some(([request]) => getFetchCallUrl(request).includes('/api/articles/100'))).toBe(false);
     expect(state.newArticlesAvailable).toBe(false);
     expect(state.newArticlesLoading).toBe(false);
     expect(loadingStates.every(value => !value)).toBe(true);
@@ -337,7 +339,7 @@ describe('appStore api integration', () => {
     queuePage(ids, null, ids.length);
     await store.loadSnapshot();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const id = getFetchCallUrl(input).split('/').at(-1)!;
+      const id = new URL(getFetchCallUrl(input)).pathname.split('/').at(-1)!;
       return jsonResponse({ ok: true, data: {
         ...createSnapshotArticle(id, 'feed-1', id),
         contentHtml: 'body-' + id, aiTranslationZhHtml: 'translation-' + id, isStarred: true,
@@ -949,6 +951,9 @@ describe('appStore api integration', () => {
     await useAppStore.getState().loadSnapshot({ view: 'all' });
     await useAppStore.getState().loadMoreSnapshot();
 
+    for (const [request] of fetchMock.mock.calls) {
+      expect(new URL(getFetchCallUrl(request)).searchParams.get('compact')).toBe('true');
+    }
     expect(getFetchCallUrl(fetchMock.mock.calls[1][0])).toContain('mode=page');
     expect(useAppStore.getState().articles.map((item) => item.id)).toEqual(['art-1', 'art-2']);
     expect(useAppStore.getState().articleListNextCursor).toBe('cursor-2');
@@ -1524,7 +1529,13 @@ describe('appStore api integration', () => {
       expect(useAppStore.getState().articles.some((item) => item.feedId === 'feed-new')).toBe(true);
     }, { timeout: 5000 });
 
-    expect(feedSnapshotCalls).toBeGreaterThanOrEqual(2);
+    const snapshots = fetchMock.mock.calls
+      .map(([request]) => new URL(getFetchCallUrl(request)))
+      .filter(url => url.pathname === '/api/reader/snapshot');
+    expect(snapshots.some(url => url.searchParams.get('mode') === 'updates' &&
+      url.searchParams.get('limit') === '1')).toBe(true);
+    expect(snapshots.at(-1)?.searchParams.has('mode')).toBe(false);
+    expect(useAppStore.getState().feeds[0].unreadCount).toBe(1);
   });
 
 	  it('rejects when addFeed create request fails', async () => {
@@ -2645,6 +2656,8 @@ describe('appStore api integration', () => {
                 {
                   ...createSnapshotArticle('art-1', 'feed-1', 'Hello'),
                   summary: 'Fresh summary',
+                  bodyTranslationEligible: undefined,
+                  bodyTranslationBlockedReason: undefined,
                   isRead: true,
                 },
               ],
@@ -2731,6 +2744,7 @@ describe('appStore api integration', () => {
       content: '<p>Loaded article body</p>',
       aiSummary: '已生成摘要',
       aiTranslationZhHtml: '<p>翻译正文</p>',
+      bodyTranslationEligible: true,
       summary: 'Fresh summary',
       isRead: true,
     });

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const pool = {};
 const articleId = '3001';
 
-const getArticleByIdMock = vi.fn();
 const getTranslationSessionByArticleIdMock = vi.fn();
 const listTranslationEventsAfterMock = vi.fn();
 
@@ -11,7 +10,7 @@ vi.mock('@/server/infra/db/pool', () => ({
   getPool: () => pool,
 }));
 vi.mock('@/server/domains/articles/repositories/articlesRepo', () => ({
-  getArticleById: (...args: unknown[]) => getArticleByIdMock(...args),
+  articleExists: async () => true,
 }));
 vi.mock('@/server/domains/articles/repositories/articleTranslationRepo', () => ({
   getTranslationSessionByArticleId: (...args: unknown[]) =>
@@ -23,16 +22,11 @@ describe('ai-translate stream route', () => {
   afterEach(() => vi.useRealTimers());
 
   beforeEach(() => {
-    getArticleByIdMock.mockReset();
     getTranslationSessionByArticleIdMock.mockReset();
     listTranslationEventsAfterMock.mockReset();
   });
 
   it('SSE stream replays events after Last-Event-ID', async () => {
-    getArticleByIdMock.mockResolvedValue({
-      id: articleId,
-      feedId: '2001',
-    });
     getTranslationSessionByArticleIdMock.mockResolvedValue({
       id: 'session-id-1',
       articleId,
@@ -82,7 +76,6 @@ describe('ai-translate stream route', () => {
   });
   it('serializes slow polls, skips repeated IDs and closes after the terminal event', async () => {
     vi.useFakeTimers();
-    getArticleByIdMock.mockResolvedValue({ id: articleId });
     getTranslationSessionByArticleIdMock.mockResolvedValue({ id: 'session-1', userId: '1', status: 'running' });
     let resolvePoll!: (events: unknown[]) => void;
     listTranslationEventsAfterMock.mockResolvedValueOnce([]).mockImplementationOnce(() => new Promise((resolve) => {
@@ -118,7 +111,6 @@ describe('ai-translate stream route', () => {
 
   it('stops polling when the client does not consume queued events', async () => {
     vi.useFakeTimers();
-    getArticleByIdMock.mockResolvedValue({ id: articleId });
     getTranslationSessionByArticleIdMock.mockResolvedValue({ id: 'session-1', userId: '1', status: 'running' });
     listTranslationEventsAfterMock.mockResolvedValue([
       { eventId: 1, eventType: 'segment.succeeded', payload: {} },
