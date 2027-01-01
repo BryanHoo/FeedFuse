@@ -1931,11 +1931,11 @@ describe('ArticleList', () => {
     const cardDot = screen.getByTestId('article-card-art-1-unread-dot');
     const cardTime = screen.getByTestId('article-card-art-1-time');
 
-    expect(cardDot.className).toContain('h-2');
-    expect(cardDot.className).toContain('w-2');
+    expect(cardDot.className).toContain('h-1.5');
+    expect(cardDot.className).toContain('w-1.5');
     expect(cardDot.className).toContain(UNREAD_SIGNAL_DOT_CLASS);
     expect(cardDot.className).toContain('ring-2');
-    expect(cardTime.className).toContain('font-semibold');
+    expect(cardTime.className).toContain('font-medium');
     expect(cardTime.className).toContain(UNREAD_SIGNAL_TIME_CLASS);
 
     fireEvent.click(screen.getByRole('button', { name: TOGGLE_TO_LIST_LABEL }));
@@ -1943,11 +1943,11 @@ describe('ArticleList', () => {
     const rowDot = await screen.findByTestId('article-list-row-art-1-unread-dot');
     const rowTime = screen.getByTestId('article-list-row-art-1-time');
 
-    expect(rowDot.className).toContain('h-2');
-    expect(rowDot.className).toContain('w-2');
+    expect(rowDot.className).toContain('h-1.5');
+    expect(rowDot.className).toContain('w-1.5');
     expect(rowDot.className).toContain(UNREAD_SIGNAL_DOT_CLASS);
     expect(rowDot.className).toContain('ring-2');
-    expect(rowTime.className).toContain('font-semibold');
+    expect(rowTime.className).toContain('font-medium');
     expect(rowTime.className).toContain(UNREAD_SIGNAL_TIME_CLASS);
   });
 

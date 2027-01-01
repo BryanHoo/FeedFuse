@@ -45,7 +45,7 @@ import { useHydratedSelectedView } from '../../../hooks';
 const uncategorizedName = '未分类';
 const uncategorizedId = 'cat-uncategorized';
 const LEFT_RAIL_UNREAD_BADGE_CLASS_NAME =
-  'border-border/60 bg-[color-mix(in_oklab,var(--color-background)_86%,white_14%)] text-muted-foreground dark:border-white/[0.08] dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card)_90%)] dark:text-foreground/86';
+  'h-[18px] min-w-5 shrink-0 justify-center px-1 py-0 text-[11px] font-medium tabular-nums border-border/60 bg-[color-mix(in_oklab,var(--color-background)_86%,white_14%)] text-muted-foreground dark:border-white/[0.08] dark:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card)_90%)] dark:text-foreground/86';
 const AddFeedDialog = dynamic(() => import('./AddFeedDialog'), { ssr: false, loading: () => null });
 const AddAiDigestDialog = dynamic(() => import('./AddAiDigestDialog'), { ssr: false, loading: () => null });
 const EditFeedDialog = dynamic(() => import('./EditFeedDialog'), { ssr: false, loading: () => null });
@@ -433,10 +433,7 @@ export default function FeedList({
                 <Badge
                   variant="secondary"
                   aria-hidden="true"
-                  className={cn(
-                    'h-5 min-w-6 shrink-0 justify-center px-1.5 text-xs font-semibold tabular-nums',
-                    LEFT_RAIL_UNREAD_BADGE_CLASS_NAME,
-                  )}
+                  className={LEFT_RAIL_UNREAD_BADGE_CLASS_NAME}
                 >
                   {view.unreadCount}
                 </Badge>
@@ -581,10 +578,7 @@ export default function FeedList({
                             {feed.unreadCount > 0 ? (
                               <Badge
                                 variant="secondary"
-                                className={cn(
-                                  'h-5 min-w-6 justify-center px-1.5 text-xs font-semibold tabular-nums',
-                                  LEFT_RAIL_UNREAD_BADGE_CLASS_NAME,
-                                )}
+                                className={LEFT_RAIL_UNREAD_BADGE_CLASS_NAME}
                               >
                                 {feed.unreadCount}
                               </Badge>
